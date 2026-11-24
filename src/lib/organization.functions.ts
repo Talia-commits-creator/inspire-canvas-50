@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { OrganizationListItem, PublicOrganization } from "@/lib/organization";
+import { validateOwnedStoragePath } from "@/lib/storage-ownership";
 
 function publicClient() {
   const url = process.env["SUPABASE_URL"]!;
@@ -20,10 +21,16 @@ function publicClient() {
   });
 }
 
-async function signLogo(path: string | null | undefined): Promise<string | null> {
-  if (!path) return null;
+async function signLogo(
+  path: string | null | undefined,
+  ownerId: string | null | undefined,
+): Promise<string | null> {
+  const ownedPath = validateOwnedStoragePath(path, ownerId);
+  if (!ownedPath) return null;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin.storage.from("organization_logos").createSignedUrl(path, 60 * 60);
+  const { data } = await supabaseAdmin.storage
+    .from("organization_logos")
+    .createSignedUrl(ownedPath, 60 * 60);
   return data?.signedUrl ?? null;
 }
 
@@ -36,9 +43,22 @@ export const getPublicOrganization = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     if (!row) return null;
 
-    const org = row as unknown as PublicOrganization & { logo_path?: string | null };
-    const logo_url = await signLogo(org.logo_path ?? null);
-    const { logo_path: _ignored, ...rest } = org;
+    const org = row as unknown as PublicOrganization & {
+      logo_path?: string | null;
+      owner_id?: string | null;
+    };
+    let logo_url: string | null = null;
+    if (org.logo_path) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: ownerRow } = await supabaseAdmin
+        .from("organizations")
+        .select("owner_id")
+        .eq("id", org.id)
+        .eq("visibility", "public")
+        .maybeSingle();
+      logo_url = await signLogo(org.logo_path, ownerRow?.owner_id);
+    }
+    const { logo_path: _ignoredLogo, owner_id: _ignoredOwner, ...rest } = org;
     return { ...rest, logo_url } as PublicOrganization;
   });
 
@@ -47,10 +67,25 @@ export const listPublicOrganizations = createServerFn({ method: "GET" }).handler
     const { data, error } = await publicClient().rpc("list_public_organizations", { _limit: 24 });
     if (error) throw new Error(error.message);
     const rows = (data ?? []) as unknown as (OrganizationListItem & { logo_path?: string | null })[];
+    const idsWithLogo = rows.filter((row) => Boolean(row.logo_path)).map((row) => row.id);
+    const ownerByOrgId = new Map<string, string>();
+
+    if (idsWithLogo.length > 0) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: ownerRows } = await supabaseAdmin
+        .from("organizations")
+        .select("id, owner_id")
+        .in("id", idsWithLogo)
+        .eq("visibility", "public");
+      for (const owner of ownerRows ?? []) {
+        ownerByOrgId.set(owner.id, owner.owner_id);
+      }
+    }
+
     return Promise.all(
       rows.map(async ({ logo_path, ...row }) => ({
         ...row,
-        logo_url: await signLogo(logo_path),
+        logo_url: await signLogo(logo_path, ownerByOrgId.get(row.id)),
       })),
     );
   },

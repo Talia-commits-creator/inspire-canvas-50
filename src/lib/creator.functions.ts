@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { CreatorListItem, PublicCreatorProfile } from "@/lib/creator";
+import { validateOwnedStoragePath } from "@/lib/storage-ownership";
 
 function publicClient() {
   const url = process.env["SUPABASE_URL"]!;
@@ -20,10 +21,14 @@ function publicClient() {
   });
 }
 
-async function signAvatar(path: string | null | undefined): Promise<string | null> {
-  if (!path) return null;
+async function signAvatar(
+  path: string | null | undefined,
+  ownerId: string | null | undefined,
+): Promise<string | null> {
+  const ownedPath = validateOwnedStoragePath(path, ownerId);
+  if (!ownedPath) return null;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin.storage.from("avatars").createSignedUrl(path, 60 * 60);
+  const { data } = await supabaseAdmin.storage.from("avatars").createSignedUrl(ownedPath, 60 * 60);
   return data?.signedUrl ?? null;
 }
 
@@ -41,7 +46,17 @@ export const getPublicCreatorProfile = createServerFn({ method: "GET" })
     if (!row) return null;
 
     const result = row as unknown as PublicCreatorProfile & { avatar_path?: string | null };
-    const avatar_url = await signAvatar(result.avatar_path);
+    let avatar_url: string | null = null;
+    if (result.avatar_path) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: creatorRow } = await supabaseAdmin
+        .from("creator_profiles")
+        .select("user_id")
+        .eq("id", result.creator.id)
+        .eq("visibility", "public")
+        .maybeSingle();
+      avatar_url = await signAvatar(result.avatar_path, creatorRow?.user_id);
+    }
     const { avatar_path: _ignored, ...rest } = result;
     return { ...rest, avatar_url } as PublicCreatorProfile;
   });
@@ -53,10 +68,26 @@ export const listPublicCreators = createServerFn({ method: "GET" }).handler(
     if (error) throw new Error(error.message);
 
     const rows = (data ?? []) as unknown as (CreatorListItem & { avatar_path?: string | null })[];
+    const usernamesWithAvatar = rows
+      .filter((row) => Boolean(row.avatar_path))
+      .map((row) => row.username);
+    const ownerByUsername = new Map<string, string>();
+
+    if (usernamesWithAvatar.length > 0) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: ownerRows } = await supabaseAdmin
+        .from("profiles")
+        .select("id, username")
+        .in("username", usernamesWithAvatar);
+      for (const owner of ownerRows ?? []) {
+        ownerByUsername.set(owner.username, owner.id);
+      }
+    }
+
     return Promise.all(
       rows.map(async ({ avatar_path, ...row }) => ({
         ...row,
-        avatar_url: await signAvatar(avatar_path),
+        avatar_url: await signAvatar(avatar_path, ownerByUsername.get(row.username)),
       })),
     );
   },

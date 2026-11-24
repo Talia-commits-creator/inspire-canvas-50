@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { PublicProfile } from "@/lib/profile";
+import { validateOwnedStoragePath } from "@/lib/storage-ownership";
 
 /**
  * Public profile lookup. Reads only the columns the database function exposes
@@ -38,10 +39,18 @@ export const getPublicProfile = createServerFn({ method: "GET" })
     let avatarUrl: string | null = null;
     if (profile.avatar_url) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: signed } = await supabaseAdmin.storage
-        .from("avatars")
-        .createSignedUrl(profile.avatar_url, 60 * 60);
-      avatarUrl = signed?.signedUrl ?? null;
+      const { data: ownerRow } = await supabaseAdmin
+        .from("profiles")
+        .select("id, avatar_url")
+        .eq("username", profile.username)
+        .maybeSingle();
+      const ownedPath = validateOwnedStoragePath(ownerRow?.avatar_url, ownerRow?.id);
+      if (ownedPath) {
+        const { data: signed } = await supabaseAdmin.storage
+          .from("avatars")
+          .createSignedUrl(ownedPath, 60 * 60);
+        avatarUrl = signed?.signedUrl ?? null;
+      }
     }
 
     return { ...profile, avatar_url: avatarUrl };
