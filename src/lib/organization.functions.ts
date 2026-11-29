@@ -50,13 +50,15 @@ export const getPublicOrganization = createServerFn({ method: "GET" })
     let logo_url: string | null = null;
     if (org.logo_path) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: ownerRow } = await supabaseAdmin
+      const { data: ownerRow, error: ownerError } = await supabaseAdmin
         .from("organizations")
         .select("owner_id")
         .eq("id", org.id)
         .eq("visibility", "public")
         .maybeSingle();
-      logo_url = await signLogo(org.logo_path, ownerRow?.owner_id);
+      if (ownerError) throw new Error(ownerError.message);
+      if (!ownerRow) throw new Error("Could not resolve public organization owner for logo signing.");
+      logo_url = await signLogo(org.logo_path, ownerRow.owner_id);
     }
     const { logo_path: _ignoredLogo, owner_id: _ignoredOwner, ...rest } = org;
     return { ...rest, logo_url } as PublicOrganization;
@@ -66,27 +68,35 @@ export const listPublicOrganizations = createServerFn({ method: "GET" }).handler
   async (): Promise<OrganizationListItem[]> => {
     const { data, error } = await publicClient().rpc("list_public_organizations", { _limit: 24 });
     if (error) throw new Error(error.message);
-    const rows = (data ?? []) as unknown as (OrganizationListItem & { logo_path?: string | null })[];
+    const rows = (data ?? []) as unknown as (OrganizationListItem & {
+      logo_path?: string | null;
+    })[];
+    if (rows.length === 0) return [];
+
     const idsWithLogo = rows.filter((row) => Boolean(row.logo_path)).map((row) => row.id);
     const ownerByOrgId = new Map<string, string>();
 
     if (idsWithLogo.length > 0) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: ownerRows } = await supabaseAdmin
+      const { data: ownerRows, error: ownersError } = await supabaseAdmin
         .from("organizations")
         .select("id, owner_id")
         .in("id", idsWithLogo)
         .eq("visibility", "public");
+      if (ownersError) throw new Error(ownersError.message);
       for (const owner of ownerRows ?? []) {
         ownerByOrgId.set(owner.id, owner.owner_id);
       }
     }
 
     return Promise.all(
-      rows.map(async ({ logo_path, ...row }) => ({
-        ...row,
-        logo_url: await signLogo(logo_path, ownerByOrgId.get(row.id)),
-      })),
+      rows.map(async ({ logo_path, ...row }) => {
+        const ownerId = ownerByOrgId.get(row.id);
+        return {
+          ...row,
+          logo_url: ownerId ? await signLogo(logo_path, ownerId) : null,
+        };
+      }),
     );
   },
 );

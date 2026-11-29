@@ -34,6 +34,7 @@ import {
 } from "@/components/portfolio/portfolio-item-form";
 import { useMyCreatorProfile } from "@/hooks/use-creator";
 import {
+  PortfolioMediaCleanupError,
   removePortfolioFiles,
   uploadPortfolioFile,
   useDeletePortfolioItem,
@@ -46,6 +47,25 @@ import { useAuth } from "@/hooks/use-auth";
 import { useProfile } from "@/hooks/use-profile";
 import { CreatorSettingsNav } from "@/components/creator/creator-settings-nav";
 import { PORTFOLIO_LIMITS, portfolioErrorMessage, type PortfolioItem } from "@/lib/portfolio";
+
+function notifyPortfolioCleanupFailure(message: string, paths: string[]) {
+  const retryCleanup: () => void = () => {
+    void removePortfolioFiles(paths).then(
+      () => toast.success("Portfolio media cleanup completed."),
+      (error: unknown) => {
+        const detail = error instanceof Error ? error.message : "Unknown storage error";
+        notifyPortfolioCleanupFailure(`${message} Retry failed: ${detail}`, paths);
+      },
+    );
+  };
+
+  toast.error(message, {
+    action: {
+      label: "Retry cleanup",
+      onClick: retryCleanup,
+    },
+  });
+}
 
 export const Route = createFileRoute("/_authenticated/settings/creator_/portfolio")({
   head: () => ({
@@ -133,7 +153,7 @@ function PortfolioSettingsPage() {
         uploadedCoverPath && editing?.thumbnail_path ? editing.thumbnail_path : null,
       ];
 
-      await save.mutateAsync({
+      const saveResult = await save.mutateAsync({
         ...(editing ? { id: editing.id } : {}),
         values: {
           title: formValues.title.trim(),
@@ -150,12 +170,28 @@ function PortfolioSettingsPage() {
         staleFiles,
       });
 
-      toast.success(editing ? "Portfolio item updated" : "Added to your portfolio");
+      if (saveResult.cleanupError) {
+        notifyPortfolioCleanupFailure(
+          `Portfolio item saved, but replaced media could not be removed: ${saveResult.cleanupError.message}`,
+          saveResult.cleanupError.paths,
+        );
+      } else {
+        toast.success(editing ? "Portfolio item updated" : "Added to your portfolio");
+      }
       setDialogOpen(false);
       setEditing(null);
     } catch (error) {
       // The row never saved, so don't leave the freshly uploaded objects behind.
-      await removePortfolioFiles([uploadedMediaPath, uploadedCoverPath]);
+      try {
+        await removePortfolioFiles([uploadedMediaPath, uploadedCoverPath]);
+      } catch (cleanupError) {
+        if (cleanupError instanceof PortfolioMediaCleanupError) {
+          notifyPortfolioCleanupFailure(
+            `Saving failed, and uploaded media could not be cleaned up: ${cleanupError.message}`,
+            cleanupError.paths,
+          );
+        }
+      }
       setFormError(portfolioErrorMessage((error as Error).message));
     } finally {
       setProgressLabel(null);
@@ -207,7 +243,14 @@ function PortfolioSettingsPage() {
       await remove.mutateAsync(item);
       toast.success("Portfolio item deleted");
     } catch (error) {
-      toast.error(portfolioErrorMessage((error as Error).message));
+      if (error instanceof PortfolioMediaCleanupError) {
+        notifyPortfolioCleanupFailure(
+          `Portfolio item deleted, but its media could not be removed: ${error.message}`,
+          error.paths,
+        );
+      } else {
+        toast.error(portfolioErrorMessage((error as Error).message));
+      }
     } finally {
       setPendingDelete(null);
     }

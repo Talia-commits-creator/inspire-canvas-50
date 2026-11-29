@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { PublicPortfolioItem } from "@/lib/portfolio";
+import { validateOwnedStoragePath } from "@/lib/storage-ownership";
 
 function publicClient() {
   const url = process.env["SUPABASE_URL"]!;
@@ -33,15 +34,45 @@ export const getPublicPortfolio = createServerFn({ method: "GET" })
     });
     if (error) throw new Error(error.message);
 
-    const items = (rows ?? []) as unknown as (Omit<PublicPortfolioItem, "media_url" | "thumbnail_url"> & {
+    const items = (rows ?? []) as unknown as (Omit<
+      PublicPortfolioItem,
+      "media_url" | "thumbnail_url"
+    > & {
       media_path: string | null;
       thumbnail_path: string | null;
     })[];
     if (items.length === 0) return [];
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const profileUsername = data.username.trim().toLowerCase();
+    const { data: owner, error: ownerError } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("username", profileUsername)
+      .maybeSingle();
+    if (ownerError) throw new Error(ownerError.message);
+    if (!owner) throw new Error("Could not resolve portfolio owner for media signing.");
+
+    const { data: ownershipRows, error: ownershipError } = await supabaseAdmin
+      .from("portfolio_items")
+      .select("id, user_id")
+      .in(
+        "id",
+        items.map(({ id }) => id),
+      );
+    if (ownershipError) throw new Error(ownershipError.message);
+    const ownedItemIds = new Set(
+      (ownershipRows ?? []).filter(({ user_id }) => user_id === owner.id).map(({ id }) => id),
+    );
+
     const paths = Array.from(
-      new Set(items.flatMap((item) => [item.media_path, item.thumbnail_path].filter(Boolean) as string[])),
+      new Set(
+        items
+          .filter(({ id }) => ownedItemIds.has(id))
+          .flatMap((item) => [item.media_path, item.thumbnail_path])
+          .map((path) => validateOwnedStoragePath(path, owner.id))
+          .filter((path): path is string => path !== null),
+      ),
     );
     const signed = new Map<string, string>();
     if (paths.length > 0) {

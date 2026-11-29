@@ -16,10 +16,11 @@ type BookingTable = PromiseLike<BookingResult> & {
 };
 
 type BookingRpcClient = {
-  rpc: (
+  rpc(
     name: "create_booking",
     args: { _service_id: string; _message: string },
-  ) => PromiseLike<BookingResult>;
+  ): PromiseLike<BookingResult>;
+  rpc(name: "cancel_booking", args: { _booking_id: string }): PromiseLike<BookingResult>;
 };
 
 type BookingResult = {
@@ -93,11 +94,30 @@ export function useCreateBooking() {
         _message: message,
       });
       if (error) throw error;
+      if (!data) throw new Error("booking_creation_failed");
       return data as Booking;
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: requesterBookingsKey(user?.id) });
     },
+  });
+}
+
+export function useCancelBooking() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (bookingId: string) => {
+      if (!user) throw new Error("session expired");
+      const { data, error } = await bookingRpc().rpc("cancel_booking", {
+        _booking_id: bookingId,
+      });
+      if (error) throw error;
+      if (!data) throw new Error("Booking cancellation returned no booking.");
+      return data as Booking;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: requesterBookingsKey(user?.id) }),
   });
 }
 

@@ -1,4 +1,4 @@
-export type BookingStatus = "pending" | "accepted" | "rejected";
+export type BookingStatus = "pending" | "accepted" | "rejected" | "cancelled";
 
 export type Booking = {
   id: string;
@@ -23,6 +23,7 @@ export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
   pending: "Pending",
   accepted: "Accepted",
   rejected: "Rejected",
+  cancelled: "Cancelled",
 };
 
 export function validateBookingMessage(raw: string): string | undefined {
@@ -35,6 +36,11 @@ export function validateBookingMessage(raw: string): string | undefined {
 
 export function bookingErrorMessage(message: string | undefined): string {
   const raw = (message ?? "").toLowerCase();
+  if (raw.includes("booking_creation_failed"))
+    return "This service is no longer accepting requests. Refresh the creator profile and try again.";
+  if (raw.includes("booking_session_required")) return "Your session expired. Please log in again.";
+  if (raw.includes("booking_not_cancellable"))
+    return "This request is no longer pending or cannot be cancelled.";
   if (raw.includes("invalid_booking_update")) return "This booking can no longer be changed.";
   if (raw.includes("row-level security") || raw.includes("permission") || raw.includes("policy"))
     return "You do not have permission to perform that booking action.";

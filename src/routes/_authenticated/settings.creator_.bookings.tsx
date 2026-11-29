@@ -10,7 +10,8 @@ import { SiteLayout } from "@/components/layout/site-layout";
 import { useCreatorBookings, useUpdateBookingStatus } from "@/hooks/use-bookings";
 import { bookingErrorMessage } from "@/lib/booking";
 import type { Booking } from "@/lib/booking";
-import { useCreateCollaborationFromBooking } from "@/hooks/use-collaborations";
+import { useCreateCollaborationFromBooking, useMyCollaborations } from "@/hooks/use-collaborations";
+import type { Collaboration } from "@/lib/collaboration";
 import { CollaborationStartForm } from "@/components/collaborations/collaboration-start-form";
 import { collaborationErrorMessage } from "@/lib/collaboration";
 import { useState } from "react";
@@ -38,11 +39,23 @@ function CreatorBookingsPage() {
   const profileQuery = useProfile();
   const username = profileQuery.data?.username;
   const bookingsQuery = useCreatorBookings();
+  const collaborationsQuery = useMyCollaborations();
   const updateStatus = useUpdateBookingStatus();
   const createCollaboration = useCreateCollaborationFromBooking();
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const bookings = bookingsQuery.data ?? [];
+  const collaborationsByBooking = new Map<string, Collaboration>();
+  for (const collaboration of collaborationsQuery.data ?? []) {
+    if (collaboration.source_booking_id) {
+      collaborationsByBooking.set(collaboration.source_booking_id, collaboration);
+    }
+  }
+  const collaborationLookupStatus = collaborationsQuery.isError
+    ? "error"
+    : collaborationsQuery.isFetching
+      ? "loading"
+      : "ready";
 
   async function startCollaboration(values: { title: string; description: string }) {
     if (!selectedBooking) return;
@@ -80,6 +93,21 @@ function CreatorBookingsPage() {
       <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
         <CreatorSettingsNav currentTab="bookings" publicUsername={username} />
 
+        {collaborationsQuery.isError ? (
+          <Alert variant="destructive">
+            <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <span>We couldn't check for existing collaborations.</span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void collaborationsQuery.refetch()}
+              >
+                Try again
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         {bookingsQuery.isLoading ? (
           <div className="space-y-4">
             <Skeleton className="h-48 w-full rounded-xl" />
@@ -107,6 +135,8 @@ function CreatorBookingsPage() {
                 booking={booking}
                 mode="creator"
                 busy={updateStatus.isPending}
+                collaboration={collaborationsByBooking.get(booking.id) ?? null}
+                collaborationLookupStatus={collaborationLookupStatus}
                 onDecision={(status) => void handleDecision(booking.id, status)}
                 onStartCollaboration={() => {
                   setFormError(null);

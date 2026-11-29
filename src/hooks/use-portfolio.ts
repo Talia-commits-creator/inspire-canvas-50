@@ -104,11 +104,33 @@ export async function uploadPortfolioFile(userId: string, file: File, kind: "med
   return path;
 }
 
-export async function removePortfolioFiles(paths: (string | null | undefined)[]) {
-  const list = paths.filter(Boolean) as string[];
-  if (list.length === 0) return;
-  await supabase.storage.from("portfolio").remove(list);
+export class PortfolioMediaCleanupError extends Error {
+  constructor(
+    readonly paths: string[],
+    message: string,
+  ) {
+    super(message);
+    this.name = "PortfolioMediaCleanupError";
+  }
 }
+
+export async function removePortfolioFiles(paths: (string | null | undefined)[]) {
+  const list = paths.filter((path): path is string => Boolean(path));
+  if (list.length === 0) return;
+
+  try {
+    const { error } = await supabase.storage.from("portfolio").remove(list);
+    if (error) throw error;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown storage error";
+    throw new PortfolioMediaCleanupError(list, message);
+  }
+}
+
+export type PortfolioSaveResult = {
+  item: PortfolioItem;
+  cleanupError: PortfolioMediaCleanupError | null;
+};
 
 export type PortfolioItemInput = {
   title: string;
@@ -148,8 +170,13 @@ export function useSavePortfolioItem(creatorProfileId: string | undefined) {
           .select(ITEM_COLUMNS)
           .single();
         if (error) throw error;
-        await removePortfolioFiles(staleFiles ?? []);
-        return data as PortfolioItem;
+        try {
+          await removePortfolioFiles(staleFiles ?? []);
+          return { item: data as PortfolioItem, cleanupError: null };
+        } catch (error) {
+          if (!(error instanceof PortfolioMediaCleanupError)) throw error;
+          return { item: data as PortfolioItem, cleanupError: error };
+        }
       }
 
       const { data, error } = await supabase
@@ -163,7 +190,7 @@ export function useSavePortfolioItem(creatorProfileId: string | undefined) {
         .select(ITEM_COLUMNS)
         .single();
       if (error) throw error;
-      return data as PortfolioItem;
+      return { item: data as PortfolioItem, cleanupError: null };
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: portfolioKey(creatorProfileId) });
@@ -200,7 +227,7 @@ export function useDeletePortfolioItem(creatorProfileId: string | undefined) {
       if (error) throw error;
       await removePortfolioFiles([item.media_path, item.thumbnail_path]);
     },
-    onSuccess: () => {
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: portfolioKey(creatorProfileId) });
     },
   });

@@ -185,6 +185,26 @@ export function validateYears(raw: string): string | undefined {
 
 export function creatorErrorMessage(message: string | undefined): string {
   const raw = (message ?? "").toLowerCase();
+  if (raw.includes("creator_profile_authentication_required"))
+    return "Your session expired. Please log in again.";
+  if (
+    raw.includes("creator_profile_invalid_category_ids") ||
+    raw.includes("creator_profile_invalid_skill_ids") ||
+    raw.includes("creator_profiles_primary_category_id_fkey") ||
+    raw.includes("creator_profile_categories_category_id_fkey") ||
+    raw.includes("creator_profile_skills_skill_id_fkey")
+  )
+    return "Some selected categories or skills are no longer available. Review your selections and try again.";
+  if (raw.includes("creator_profile_category_ids_required"))
+    return "Your category and skill selections could not be read. Review them and try again.";
+  if (raw.includes("creator_profile_category_limit_exceeded"))
+    return `Choose up to ${CREATOR_LIMITS.categories.max} additional categories.`;
+  if (raw.includes("creator_profile_skill_limit_exceeded"))
+    return `Choose up to ${CREATOR_LIMITS.skills.max} skills.`;
+  if (raw.includes("user_roles"))
+    return "Your profile was not saved because creator access could not be assigned. Try again or contact support.";
+  if (raw.includes("creator_profile_owner_mismatch"))
+    return "You can only change your own creator profile.";
   if (raw.includes("creator_profiles_user_id_key") || raw.includes("duplicate key"))
     return "You already have a creator profile. Edit the one you have instead.";
   if (raw.includes("creator_headline_length")) return "Your headline length is out of range.";

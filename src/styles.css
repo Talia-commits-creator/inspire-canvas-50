@@ -56,10 +56,10 @@
   --background: #FAF7F2;
   --foreground: #111111;
 
-  --card: #FAF7F2;
+  --card: #F4EEE5;
   --card-foreground: #111111;
 
-  --popover: #FAF7F2;
+  --popover: #FFFCF7;
   --popover-foreground: #111111;
 
   --primary: #FF6500;
@@ -74,10 +74,10 @@
   --secondary: #E8E1D8;
   --secondary-foreground: #111111;
 
-  --muted: #E8E1D8;
+  --muted: #F0EAE2;
   --muted-foreground: #4A4540;
 
-  --accent: #E8E1D8;
+  --accent: #EFE7DD;
   --accent-foreground: #111111;
 
   --destructive: oklch(0.55 0.19 27);
@@ -86,9 +86,9 @@
   --success: oklch(0.55 0.09 155);
   --success-foreground: oklch(0.99 0.005 85);
 
-  --border: #E8E1D8;
-  --input: #E8E1D8;
-  --ring: #FF6500;
+  --border: #DED5C9;
+  --input: #D8CEC1;
+  --ring: #A84000;
 
   /* Overlay scrim for dialogs/sheets — tinted, never pure black */
   --overlay: rgb(17 17 17 / 55%);
@@ -98,15 +98,15 @@
   --shadow-overlay: 0 18px 48px -24px color-mix(in oklab, var(--foreground) 40%, transparent);
   --transition-smooth: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   --surface-warm: #E8E1D8;
-  --surface-teal: #FAF7F2;
+  --surface-teal: #F1EBE2;
 
-  --sidebar: #FAF7F2;
+  --sidebar: #F4EEE5;
   --sidebar-foreground: #111111;
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: #E8E1D8;
   --sidebar-accent-foreground: #111111;
-  --sidebar-border: #E8E1D8;
+  --sidebar-border: #DED5C9;
   --sidebar-ring: var(--ring);
 }
 
@@ -195,6 +195,12 @@
   select,
   textarea {
     -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer utilities {
+  :root:not(.dark) .text-primary {
+    color: #A84000;
   }
 }
 

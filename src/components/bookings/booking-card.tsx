@@ -1,26 +1,37 @@
+import { Link } from "@tanstack/react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Booking, BookingStatus } from "@/lib/booking";
+import type { Collaboration } from "@/lib/collaboration";
 import { BOOKING_STATUS_LABELS } from "@/lib/booking";
 
 const STATUS_VARIANT: Record<BookingStatus, "success" | "gold" | "muted"> = {
   pending: "gold",
   accepted: "success",
   rejected: "muted",
+  cancelled: "muted",
 };
 
 export function BookingCard({
   booking,
   mode,
   busy,
+  cancelBusy,
   onDecision,
+  onCancelRequest,
   onStartCollaboration,
+  collaboration,
+  collaborationLookupStatus,
 }: {
   booking: Booking;
   mode: "requester" | "creator";
   busy?: boolean;
+  cancelBusy?: boolean;
   onDecision?: (status: "accepted" | "rejected") => void;
+  onCancelRequest?: () => void;
   onStartCollaboration?: () => void;
+  collaboration: Collaboration | null;
+  collaborationLookupStatus: "loading" | "error" | "ready";
 }) {
   return (
     <li className="creative-card rounded-2xl border border-border bg-card p-5 sm:p-6">
@@ -59,16 +70,40 @@ export function BookingCard({
             />
           );
         })}
-        {booking.status === "rejected" ? (
-          <span className="text-xs font-medium text-muted-foreground">Request closed</span>
+        {booking.status === "rejected" || booking.status === "cancelled" ? (
+          <span className="text-xs font-medium text-muted-foreground">
+            {booking.status === "cancelled" ? "Request cancelled" : "Request closed"}
+          </span>
         ) : null}
       </div>
 
-      {booking.status === "accepted" && onStartCollaboration ? (
+      {mode === "requester" && booking.status === "pending" && onCancelRequest ? (
         <div className="mt-5 border-t border-border pt-4">
-          <Button variant="outline" disabled={busy} onClick={onStartCollaboration}>
-            Start collaboration
+          <Button variant="outline" disabled={cancelBusy} onClick={onCancelRequest}>
+            Cancel request
           </Button>
+        </div>
+      ) : null}
+
+      {booking.status === "accepted" ? (
+        <div className="mt-5 border-t border-border pt-4">
+          {collaborationLookupStatus === "loading" ? (
+            <Button variant="outline" disabled>
+              Checking collaboration…
+            </Button>
+          ) : collaborationLookupStatus === "error" ? (
+            <p className="text-sm text-destructive" role="status">
+              Could not check for an existing collaboration.
+            </p>
+          ) : collaboration ? (
+            <Link to="/settings/collaborations">
+              <Button variant="outline">View collaboration</Button>
+            </Link>
+          ) : onStartCollaboration ? (
+            <Button variant="outline" disabled={busy} onClick={onStartCollaboration}>
+              Start collaboration
+            </Button>
+          ) : null}
         </div>
       ) : null}
 

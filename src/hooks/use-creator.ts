@@ -110,23 +110,6 @@ export type CreatorProfileInput = {
   skillIds: string[];
 };
 
-async function syncLinks(
-  table: "creator_profile_categories" | "creator_profile_skills",
-  column: "category_id" | "skill_id",
-  creatorProfileId: string,
-  ids: string[],
-) {
-  const { error: deleteError } = await supabase
-    .from(table)
-    .delete()
-    .eq("creator_profile_id", creatorProfileId);
-  if (deleteError) throw deleteError;
-  if (ids.length === 0) return;
-  const rows = ids.map((id) => ({ creator_profile_id: creatorProfileId, [column]: id }));
-  const { error } = await supabase.from(table).insert(rows as never);
-  if (error) throw error;
-}
-
 /** Creates or updates the signed-in user's single creator profile. */
 export function useSaveCreatorProfile() {
   const { user } = useAuth();
@@ -137,24 +120,25 @@ export function useSaveCreatorProfile() {
       if (!user) throw new Error("session expired");
       const { categoryIds, skillIds, ...values } = input;
 
-      const { data, error } = await supabase
-        .from("creator_profiles")
-        .upsert({ ...values, user_id: user.id }, { onConflict: "user_id" })
-        .select(CREATOR_COLUMNS)
-        .single();
+      const { data, error } = await supabase.rpc("save_creator_profile", {
+        _creator_name: values.creator_name,
+        _headline: values.headline,
+        _about: values.about,
+        _primary_category_id: values.primary_category_id,
+        _location: values.location,
+        _availability: values.availability,
+        _experience_level: values.experience_level,
+        _years_experience: values.years_experience,
+        _website: values.website,
+        _links: values.links,
+        _visibility: values.visibility,
+        _category_ids: categoryIds,
+        _skill_ids: skillIds,
+      });
       if (error) throw error;
+      if (!data) throw new Error("Creator profile save returned no profile.");
 
       const profile = { ...data, links: (data.links ?? {}) as CreatorLinks } as CreatorProfile;
-
-      await syncLinks("creator_profile_categories", "category_id", profile.id, categoryIds);
-      await syncLinks("creator_profile_skills", "skill_id", profile.id, skillIds);
-
-      // Creator role is self-service; admin remains controlled elsewhere.
-      await supabase
-        .from("user_roles")
-        .insert({ user_id: user.id, role: "creator" })
-        .select()
-        .maybeSingle();
 
       return { profile, categoryIds, skillIds } satisfies NonNullable<MyCreatorProfile>;
     },

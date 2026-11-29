@@ -7,9 +7,16 @@ import { useTheme } from "@/providers/theme-provider";
 import { useAuth } from "@/hooks/use-auth";
 import { PRIMARY_NAV, MOBILE_NAV } from "@/constants/navigation";
 
+const darkHeaderAuthButtonClass =
+  "border-[#E8E1D8]/50 bg-[#111111] text-[#FAF7F2] hover:border-[#FAF7F2]/70 hover:bg-[#2B2825] hover:text-[#FAF7F2] focus-visible:outline-[#FF6500] disabled:border-[#3A3530] disabled:bg-[#2B2825] disabled:text-[#C7BFB6] disabled:opacity-100";
+const lightMenuAuthButtonClass =
+  "border-[#D8CEC1] bg-card text-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-[#A84000] disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100";
+const darkHeaderAuthLinkClass =
+  "text-[#FAF7F2] hover:bg-[#FAF7F2]/10 hover:text-[#FAF7F2] focus-visible:outline-[#FF6500]";
+
 export function Navbar() {
   const { theme, toggle } = useTheme();
-  const { session, user, loading, signOut } = useAuth();
+  const { user, loading, signOut } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -22,6 +29,8 @@ export function Navbar() {
       setOpen(false);
       toast.success("You have been signed out.");
       navigate({ to: "/", replace: true });
+    } catch {
+      toast.error("We couldn't sign you out. Please try again.");
     } finally {
       setSigningOut(false);
     }
@@ -30,10 +39,7 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[#E8E1D8]/20 bg-[#111111] text-[#FAF7F2] backdrop-blur-xl">
       <div className="mx-auto grid h-16 max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 sm:px-6 lg:h-18 lg:px-8">
-        <Link
-          to="/"
-          className="flex min-w-0 items-center rounded-md"
-        >
+        <Link to="/" className="flex min-w-0 items-center rounded-md">
           <img
             src="/images/darey-creatives-logo.png"
             alt="DAREY CREATIVES"
@@ -69,26 +75,34 @@ export function Navbar() {
           <div className="hidden items-center gap-2 sm:flex">
             {loading ? (
               <div className="h-8 w-32 animate-pulse rounded-lg bg-secondary" aria-hidden />
-            ) : session && user ? (
+            ) : user ? (
               <>
                 <Link to="/dashboard">
-                  <Button variant="ghost" size="sm" className="text-[#FAF7F2] hover:bg-[#FAF7F2]/10 hover:text-[#FAF7F2]">
+                  <Button variant="ghost" size="sm" className={darkHeaderAuthLinkClass}>
                     Dashboard
                   </Button>
                 </Link>
-                <Button size="sm" variant="outline" className="border-[#E8E1D8]/50 text-[#FAF7F2] hover:bg-[#FAF7F2]/10 hover:text-[#FAF7F2]" onClick={handleSignOut} disabled={signingOut}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={darkHeaderAuthButtonClass}
+                  onClick={handleSignOut}
+                  disabled={signingOut}
+                >
                   {signingOut ? "Logging out…" : "Log out"}
                 </Button>
               </>
             ) : (
               <>
                 <Link to="/login">
-                  <Button variant="ghost" size="sm" className="text-[#FAF7F2] hover:bg-[#FAF7F2]/10 hover:text-[#FAF7F2]">
+                  <Button variant="ghost" size="sm" className={darkHeaderAuthLinkClass}>
                     Log in
                   </Button>
                 </Link>
                 <Link to="/register">
-                  <Button size="sm">Join Now</Button>
+                  <Button size="sm" className="focus-visible:outline-[#FF6500]">
+                    Sign up
+                  </Button>
                 </Link>
               </>
             )}
@@ -127,26 +141,31 @@ export function Navbar() {
                   className="col-span-2 h-10 w-full animate-pulse rounded-md bg-secondary"
                   aria-hidden
                 />
-              ) : session && user ? (
+              ) : user ? (
                 <>
                   <Link to="/dashboard" onClick={() => setOpen(false)}>
-                    <Button variant="outline" className="w-full">
+                    <Button variant="outline" className={`w-full ${lightMenuAuthButtonClass}`}>
                       Dashboard
                     </Button>
                   </Link>
-                  <Button className="w-full" onClick={handleSignOut} disabled={signingOut}>
+                  <Button
+                    variant="outline"
+                    className={`w-full ${lightMenuAuthButtonClass}`}
+                    onClick={handleSignOut}
+                    disabled={signingOut}
+                  >
                     {signingOut ? "Logging out…" : "Log out"}
                   </Button>
                 </>
               ) : (
                 <>
                   <Link to="/login" onClick={() => setOpen(false)}>
-                    <Button variant="outline" className="w-full">
+                    <Button variant="outline" className={`w-full ${lightMenuAuthButtonClass}`}>
                       Log in
                     </Button>
                   </Link>
                   <Link to="/register" onClick={() => setOpen(false)}>
-                    <Button className="w-full">Join Now</Button>
+                    <Button className="w-full focus-visible:outline-[#A84000]">Sign up</Button>
                   </Link>
                 </>
               )}

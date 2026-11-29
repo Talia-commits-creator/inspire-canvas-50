@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { validateOwnedStoragePath } from "./storage-ownership";
+import { validateOwnedStoragePath } from "./storage-ownership.ts";
 
 const USER_A = "bcebb5ad-70ce-4ad3-a068-83210bcbeaa3";
 const USER_B = "cbc55b82-b078-4135-a00f-f93d60511cf7";

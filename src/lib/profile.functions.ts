@@ -39,11 +39,13 @@ export const getPublicProfile = createServerFn({ method: "GET" })
     let avatarUrl: string | null = null;
     if (profile.avatar_url) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: ownerRow } = await supabaseAdmin
+      const { data: ownerRow, error: ownerError } = await supabaseAdmin
         .from("profiles")
         .select("id, avatar_url")
         .eq("username", profile.username)
         .maybeSingle();
+      if (ownerError) throw new Error(ownerError.message);
+      if (!ownerRow) throw new Error("Could not resolve profile owner for avatar signing.");
       const ownedPath = validateOwnedStoragePath(ownerRow?.avatar_url, ownerRow?.id);
       if (ownedPath) {
         const { data: signed } = await supabaseAdmin.storage

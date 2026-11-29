@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -15,13 +23,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const sessionRevision = useRef(0);
+  const currentSession = useRef<Session | null>(null);
 
   useEffect(() => {
     let isMounted = true;
 
-    async function syncSession(nextSession: Session | null) {
+    async function syncSession(nextSession: Session | null, revision: number) {
+      if (!isMounted || revision !== sessionRevision.current) return;
+
       if (!nextSession) {
-        if (!isMounted) return;
+        currentSession.current = null;
         setSession(null);
         setUser(null);
         setLoading(false);
@@ -30,39 +42,107 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       try {
         const { data, error } = await supabase.auth.getUser();
-        if (!isMounted) return;
+        if (!isMounted || revision !== sessionRevision.current) return;
 
-        if (error || !data.user) {
-          // Purge stale or invalid token from storage
-          await supabase.auth.signOut().catch(() => {});
-          if (!isMounted) return;
+        if (error || !data.user || data.user.id !== nextSession.user.id) {
+          const { data: current, error: currentError } = await supabase.auth.getSession();
+          if (!isMounted || revision !== sessionRevision.current) return;
+          if (currentError) throw currentError;
+
+          if (!current.session) {
+            currentSession.current = null;
+            setSession(null);
+            setUser(null);
+            return;
+          }
+
+          if (current.session.access_token !== nextSession.access_token) {
+            const currentRevision = ++sessionRevision.current;
+            if (current.session.user.id !== nextSession.user.id) {
+              currentSession.current = null;
+              setSession(null);
+              setUser(null);
+            }
+            void syncSession(current.session, currentRevision);
+            return;
+          }
+
+          let signOutFailed = false;
+          let signOutError: unknown;
+          try {
+            const { error } = await supabase.auth.signOut();
+            if (error) {
+              signOutFailed = true;
+              signOutError = error;
+            }
+          } catch (error) {
+            signOutFailed = true;
+            signOutError = error;
+          }
+          if (!isMounted || revision !== sessionRevision.current) return;
+          if (signOutFailed) {
+            const { data: recovered, error: recoveryError } = await supabase.auth.getSession();
+            if (!isMounted || revision !== sessionRevision.current) return;
+            if (recoveryError) throw recoveryError;
+
+            currentSession.current = recovered.session;
+            setSession(null);
+            setUser(null);
+            console.error(signOutError);
+            return;
+          }
+
+          currentSession.current = null;
           setSession(null);
           setUser(null);
         } else {
+          currentSession.current = nextSession;
           setSession(nextSession);
           setUser(data.user);
         }
-      } catch {
-        if (!isMounted) return;
-        setSession(null);
-        setUser(null);
+      } catch (error) {
+        if (!isMounted || revision !== sessionRevision.current) return;
+        console.error(error);
       } finally {
-        if (isMounted) {
+        if (isMounted && revision === sessionRevision.current) {
           setLoading(false);
         }
       }
     }
 
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      void syncSession(nextSession);
+      const revision = ++sessionRevision.current;
+      if (
+        nextSession &&
+        currentSession.current &&
+        nextSession.user.id !== currentSession.current.user.id
+      ) {
+        currentSession.current = null;
+        setSession(null);
+        setUser(null);
+        setLoading(true);
+      }
+      void syncSession(nextSession, revision);
     });
 
-    supabase.auth.getSession().then(({ data }) => {
-      void syncSession(data.session);
-    });
+    const requestRevision = sessionRevision.current;
+    void supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!isMounted || requestRevision !== sessionRevision.current) return;
+        if (error) throw error;
+        const revision = ++sessionRevision.current;
+        void syncSession(data.session, revision);
+      })
+      .catch((error: unknown) => {
+        if (!isMounted || requestRevision !== sessionRevision.current) return;
+        console.error(error);
+        setLoading(false);
+      });
 
     return () => {
       isMounted = false;
+      sessionRevision.current += 1;
       subscription.subscription.unsubscribe();
     };
   }, []);
@@ -70,12 +150,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       session,
-      user: user ?? session?.user ?? null,
+      user,
       loading,
       signOut: async () => {
-        setSession(null);
-        setUser(null);
-        await supabase.auth.signOut().catch(() => {});
+        const revision = ++sessionRevision.current;
+        setLoading(true);
+
+        try {
+          const { error } = await supabase.auth.signOut();
+          if (error) throw error;
+        } catch (signOutError) {
+          if (revision === sessionRevision.current) {
+            try {
+              const { data, error } = await supabase.auth.getSession();
+              if (error) throw error;
+              if (revision === sessionRevision.current) {
+                currentSession.current = data.session;
+                setSession(data.session);
+                setUser(data.session?.user ?? null);
+                setLoading(false);
+              }
+            } catch (recoveryError) {
+              if (revision === sessionRevision.current) setLoading(false);
+              console.error(recoveryError);
+            }
+          }
+          throw signOutError;
+        }
+
+        if (revision === sessionRevision.current) {
+          currentSession.current = null;
+          setSession(null);
+          setUser(null);
+          setLoading(false);
+        }
       },
     }),
     [session, user, loading],

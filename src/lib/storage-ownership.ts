@@ -1,5 +1,6 @@
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SAFE_SEGMENT_PATTERN = /^[a-zA-Z0-9._-]+$/;
+const ABSOLUTE_URL_PATTERN = /^[a-z][a-z\d+.-]*:/i;
 
 /**
  * Validates that a private storage object path strictly belongs to the
@@ -13,7 +14,13 @@ export function validateOwnedStoragePath(
   if (typeof path !== "string" || typeof ownerId !== "string") return null;
   if (!UUID_PATTERN.test(ownerId)) return null;
   if (!path || path !== path.trim()) return null;
-  if (path.includes("\\") || path.includes("%") || path.includes("?") || path.includes("#")) {
+  if (
+    path.includes("\\") ||
+    path.includes("%") ||
+    path.includes("?") ||
+    path.includes("#") ||
+    ABSOLUTE_URL_PATTERN.test(path)
+  ) {
     return null;
   }
   if (path.startsWith("/") || path.endsWith("/") || path.includes("//")) return null;

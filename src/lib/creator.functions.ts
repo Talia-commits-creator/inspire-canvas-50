@@ -32,6 +32,24 @@ async function signAvatar(
   return data?.signedUrl ?? null;
 }
 
+async function resolveProfileOwnerIds(usernames: string[]): Promise<Map<string, string>> {
+  if (usernames.length === 0) return new Map();
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("profiles")
+    .select("id, username")
+    .in("username", usernames);
+  if (error) throw new Error(error.message);
+
+  const ownerIds = new Map((data ?? []).map(({ username, id }) => [username, id]));
+  for (const username of usernames) {
+    if (!ownerIds.has(username))
+      throw new Error("Could not resolve creator owner for avatar signing.");
+  }
+  return ownerIds;
+}
+
 /**
  * Public creator profile lookup. The database function only returns rows whose
  * creator profile visibility is `public`, so private profiles are never exposed.
@@ -49,13 +67,15 @@ export const getPublicCreatorProfile = createServerFn({ method: "GET" })
     let avatar_url: string | null = null;
     if (result.avatar_path) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: creatorRow } = await supabaseAdmin
+      const { data: creatorRow, error: ownerError } = await supabaseAdmin
         .from("creator_profiles")
         .select("user_id")
         .eq("id", result.creator.id)
         .eq("visibility", "public")
         .maybeSingle();
-      avatar_url = await signAvatar(result.avatar_path, creatorRow?.user_id);
+      if (ownerError) throw new Error(ownerError.message);
+      if (!creatorRow) throw new Error("Could not resolve creator owner for avatar signing.");
+      avatar_url = await signAvatar(result.avatar_path, creatorRow.user_id);
     }
     const { avatar_path: _ignored, ...rest } = result;
     return { ...rest, avatar_url } as PublicCreatorProfile;
@@ -68,27 +88,17 @@ export const listPublicCreators = createServerFn({ method: "GET" }).handler(
     if (error) throw new Error(error.message);
 
     const rows = (data ?? []) as unknown as (CreatorListItem & { avatar_path?: string | null })[];
-    const usernamesWithAvatar = rows
-      .filter((row) => Boolean(row.avatar_path))
-      .map((row) => row.username);
-    const ownerByUsername = new Map<string, string>();
+    if (rows.length === 0) return [];
 
-    if (usernamesWithAvatar.length > 0) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: ownerRows } = await supabaseAdmin
-        .from("profiles")
-        .select("id, username")
-        .in("username", usernamesWithAvatar);
-      for (const owner of ownerRows ?? []) {
-        ownerByUsername.set(owner.username, owner.id);
-      }
-    }
-
+    const usernamesWithAvatars = Array.from(
+      new Set(rows.filter(({ avatar_path }) => avatar_path).map(({ username }) => username)),
+    );
+    const ownerIds = await resolveProfileOwnerIds(usernamesWithAvatars);
     return Promise.all(
-      rows.map(async ({ avatar_path, ...row }) => ({
-        ...row,
-        avatar_url: await signAvatar(avatar_path, ownerByUsername.get(row.username)),
-      })),
+      rows.map(async ({ username, avatar_path, ...row }) => {
+        const ownerId = avatar_path ? ownerIds.get(username) : undefined;
+        return { ...row, username, avatar_url: await signAvatar(avatar_path, ownerId) };
+      }),
     );
   },
 );

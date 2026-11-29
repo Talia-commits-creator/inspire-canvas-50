@@ -129,10 +129,19 @@ function PublicCreatorPage() {
     href: creator.links?.[platform.key as LinkPlatform],
   })).filter((link) => Boolean(link.href)) as { label: string; href: string }[];
   const isOwner = Boolean(user && profileQuery.data?.username === profile.username);
-  const canRequest = Boolean(user && profileQuery.data && !isOwner);
+  const creatorUnavailable = creator.availability === "unavailable";
+  const canRequest = Boolean(user && profileQuery.data && !isOwner && !creatorUnavailable);
 
   async function submitBooking(message: string) {
     if (!bookingService) return;
+    if (!canRequest) {
+      setBookingError(
+        creatorUnavailable
+          ? "This creator is currently unavailable."
+          : "You can't request this service right now.",
+      );
+      return;
+    }
     setBookingError(null);
     try {
       await createBooking.mutateAsync({ serviceId: bookingService.id, message });
@@ -282,6 +291,11 @@ function PublicCreatorPage() {
               <CardTitle className="font-display text-xl">Services</CardTitle>
             </CardHeader>
             <CardContent>
+              {creatorUnavailable ? (
+                <p className="mb-4 text-sm text-muted-foreground" role="status">
+                  This creator is currently unavailable. You can still browse their services.
+                </p>
+              ) : null}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {services.map((service) => {
                   const turnaroundText = formatTurnaround(service.turnaround_days);
@@ -326,7 +340,7 @@ function PublicCreatorPage() {
                           <Button size="sm" onClick={() => setBookingService(service)}>
                             Request service
                           </Button>
-                        ) : !user ? (
+                        ) : !creatorUnavailable && !user ? (
                           <Link to="/login" search={{ redirect: `/creators/${profile.username}` }}>
                             <Button size="sm" variant="outline">
                               Log in to request
@@ -358,7 +372,11 @@ function PublicCreatorPage() {
               The creator will review your request and update its status.
             </DialogDescription>
           </DialogHeader>
-          {bookingService ? (
+          {bookingService && creatorUnavailable ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              This creator is currently unavailable.
+            </p>
+          ) : bookingService ? (
             <BookingRequestForm
               serviceTitle={bookingService.title}
               saving={createBooking.isPending}
