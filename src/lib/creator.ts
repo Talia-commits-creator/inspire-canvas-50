@@ -94,7 +94,6 @@ export type PublicCreatorProfile = {
   profile_website: string | null;
   profile_bio: string | null;
   creator: {
-    id: string;
     creator_name: string | null;
     headline: string;
     about: string | null;

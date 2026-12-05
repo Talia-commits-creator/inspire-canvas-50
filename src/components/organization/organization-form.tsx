@@ -6,7 +6,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useOrganizationLogoUrl, useUploadOrganizationLogo, validateOrganizationLogoFile } from "@/hooks/use-organization";
+import {
+  useOrganizationLogoUrl,
+  useUploadOrganizationLogo,
+  validateOrganizationLogoFile,
+} from "@/hooks/use-organization";
 import {
   EMPTY_ORGANIZATION_LINKS,
   ORGANIZATION_LINK_KEYS,
@@ -100,7 +104,12 @@ export function OrganizationLogoUploader({
     }
     setError(null);
     try {
-      await upload.mutateAsync(file);
+      const result = await upload.mutateAsync(file);
+      if (result.cleanupError) {
+        setError(
+          `Logo updated, but the previous file could not be removed: ${result.cleanupError}`,
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "We couldn't upload the logo.");
     }

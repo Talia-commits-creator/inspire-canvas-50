@@ -1,5 +1,18 @@
 export type CollaborationStatus = "draft" | "active" | "completed" | "cancelled";
 export type CollaborationParticipantRole = "owner" | "creator" | "client" | "organization";
+export type CollaborationInvitationRole = Exclude<CollaborationParticipantRole, "owner">;
+export type CollaborationInvitationStatus = "pending" | "accepted" | "rejected" | "revoked";
+
+export type CollaborationInvitation = {
+  id: string;
+  collaboration_id: string;
+  inviter_id: string;
+  invitee_id: string;
+  role: CollaborationInvitationRole;
+  status: CollaborationInvitationStatus;
+  created_at: string;
+  responded_at: string | null;
+};
 
 export type CollaborationParticipant = {
   user_id: string;
@@ -48,8 +61,59 @@ export function validateCollaborationTitle(raw: string): string | undefined {
   return undefined;
 }
 
+export function validateCollaborationInvitationInput(
+  inviterId: string,
+  inviteeId: string,
+  role: unknown,
+): string | undefined {
+  if (!inviteeId || inviterId === inviteeId) return "collaboration_invitation_invalid_invitee";
+  if (role !== "creator" && role !== "client" && role !== "organization")
+    return "collaboration_invitation_invalid_role";
+  return undefined;
+}
+
+export function validateCollaborationInvitationResponse(
+  actorId: string,
+  invitation: Pick<CollaborationInvitation, "invitee_id" | "status">,
+  response: unknown,
+): string | undefined {
+  if (actorId !== invitation.invitee_id) return "collaboration_invitation_not_available";
+  if (invitation.status !== "pending") return "collaboration_invitation_not_available";
+  if (response !== "accepted" && response !== "rejected")
+    return "collaboration_invitation_invalid_response";
+  return undefined;
+}
+
 export function collaborationErrorMessage(message: string | undefined): string {
   const raw = (message ?? "").toLowerCase();
+  if (raw.includes("collaboration_invitation_invalid_invitee")) {
+    return "Choose a different account to invite.";
+  }
+  if (
+    raw.includes("collaboration_invitation_invalid_role") ||
+    raw.includes("collaboration_invitation_role_mismatch") ||
+    raw.includes("collaboration_invitation_organization_owner_required")
+  ) {
+    return "This account cannot be invited with the selected role.";
+  }
+  if (
+    raw.includes("collaboration_invitation_duplicate_pending") ||
+    raw.includes("collaboration_invitation_user_already_participates")
+  ) {
+    return "This account already has access or a pending invitation.";
+  }
+  if (raw.includes("collaboration_invitation_not_available")) {
+    return "This invitation is no longer available.";
+  }
+  if (
+    raw.includes("collaboration_invitation_not_authorized") ||
+    raw.includes("collaboration_participant_removal_not_authorized")
+  ) {
+    return "You do not have permission to perform that collaboration action.";
+  }
+  if (raw.includes("collaboration_invitation_authentication_required")) {
+    return "Your session expired. Please log in again.";
+  }
   if (raw.includes("collaboration_requires_accepted_booking")) {
     return "A collaboration can only start from an accepted booking.";
   }

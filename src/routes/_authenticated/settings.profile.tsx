@@ -11,7 +11,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMyCreatorProfile } from "@/hooks/use-creator";
 import { useProfile, useUpdateProfile } from "@/hooks/use-profile";
+import { hasPublicCreatorProfile } from "@/lib/profile-visibility";
 import {
   PROFILE_LIMITS,
   normalizeUsername,
@@ -49,6 +51,7 @@ type Fields = {
 
 function EditProfilePage() {
   const { data: profile, isLoading, isError, refetch } = useProfile();
+  const { data: creatorData } = useMyCreatorProfile();
   const update = useUpdateProfile();
 
   const [fields, setFields] = useState<Fields>({
@@ -265,15 +268,17 @@ function EditProfilePage() {
               <Button type="submit" className="w-full sm:w-auto" disabled={update.isPending}>
                 {update.isPending ? "Saving…" : "Save changes"}
               </Button>
-              <Link
-                to="/profile/$username"
-                params={{ username: profile.username }}
-                className="w-full sm:w-auto"
-              >
-                <Button type="button" variant="outline" className="w-full">
-                  View public profile
-                </Button>
-              </Link>
+              {hasPublicCreatorProfile(creatorData?.profile) ? (
+                <Link
+                  to="/profile/$username"
+                  params={{ username: profile.username }}
+                  className="w-full sm:w-auto"
+                >
+                  <Button type="button" variant="outline" className="w-full">
+                    View public profile
+                  </Button>
+                </Link>
+              ) : null}
             </div>
           </form>
         )}

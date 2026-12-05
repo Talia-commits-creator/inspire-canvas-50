@@ -1,1 +1,4 @@
 project_id = "hfhovsuvsavkekqppxlq"
+
+[functions.portfolio-signing]
+verify_jwt = false

@@ -1,7 +1,12 @@
 import { useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useAvatarUrl, useUploadAvatar, validateAvatarFile } from "@/hooks/use-profile";
+import {
+  AvatarUploadCleanupError,
+  useAvatarUrl,
+  useUploadAvatar,
+  validateAvatarFile,
+} from "@/hooks/use-profile";
 import { initialsFrom, profileErrorMessage } from "@/lib/profile";
 
 export function AvatarUploader({
@@ -27,9 +32,18 @@ export function AvatarUploader({
     }
     setError(null);
     try {
-      await upload.mutateAsync(file);
+      const result = await upload.mutateAsync(file);
+      if (result.cleanupError) {
+        setError(
+          `Photo updated, but the previous file could not be removed: ${result.cleanupError}`,
+        );
+      }
     } catch (err) {
-      setError(profileErrorMessage(err instanceof Error ? err.message : undefined));
+      if (err instanceof AvatarUploadCleanupError) {
+        setError(err.message);
+      } else {
+        setError(profileErrorMessage(err instanceof Error ? err.message : undefined));
+      }
     }
   }
 

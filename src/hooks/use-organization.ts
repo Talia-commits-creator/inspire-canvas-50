@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import type { Organization, OrganizationLinks, OrganizationVisibility } from "@/lib/organization";
+import { validateOwnedStoragePath } from "@/lib/storage-ownership";
 
 const ORGANIZATION_COLUMNS =
   "id, owner_id, name, slug, logo_path, short_description, description, organization_type, location, website, links, visibility, created_at, updated_at";
@@ -15,7 +16,9 @@ export function useOrganizationLogoUrl(path: string | null | undefined) {
     queryKey: ["organization-logo-url", path ?? "none"],
     queryFn: async () => {
       if (!path) return null;
-      const { data, error } = await supabase.storage.from("organization_logos").createSignedUrl(path, 60 * 60);
+      const { data, error } = await supabase.storage
+        .from("organization_logos")
+        .createSignedUrl(path, 60 * 60);
       if (error) throw error;
       return data.signedUrl;
     },
@@ -95,7 +98,9 @@ export function useUploadOrganizationLogo() {
       if (fetchError) throw fetchError;
       if (!existing) throw new Error("Create your organization before uploading a logo.");
 
-      const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+      const oldPath = validateOwnedStoragePath(existing.logo_path, user.id);
+      const extension =
+        file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
       const path = `${user.id}/logo-${Date.now()}.${extension}`;
 
       const { error: uploadError } = await supabase.storage
@@ -109,11 +114,36 @@ export function useUploadOrganizationLogo() {
         .eq("owner_id", user.id)
         .select(ORGANIZATION_COLUMNS)
         .single();
-      if (error) throw error;
-      return data as Organization;
+      if (error) {
+        try {
+          const { error: cleanupError } = await supabase.storage
+            .from("organization_logos")
+            .remove([path]);
+          if (cleanupError) throw cleanupError;
+        } catch {
+          throw new Error(
+            "The organization update failed and its temporary logo could not be removed.",
+          );
+        }
+        throw error;
+      }
+
+      let cleanupError: string | null = null;
+      if (oldPath && oldPath !== path) {
+        try {
+          const { error: removeError } = await supabase.storage
+            .from("organization_logos")
+            .remove([oldPath]);
+          cleanupError = removeError?.message ?? null;
+        } catch (removeError) {
+          cleanupError = removeError instanceof Error ? removeError.message : String(removeError);
+        }
+      }
+
+      return { organization: data as Organization, cleanupError };
     },
-    onSuccess: (data) => {
-      queryClient.setQueryData(organizationKey(user?.id), data);
+    onSuccess: (result) => {
+      queryClient.setQueryData(organizationKey(user?.id), result.organization);
       queryClient.invalidateQueries({ queryKey: ["organization-logo-url"] });
     },
   });

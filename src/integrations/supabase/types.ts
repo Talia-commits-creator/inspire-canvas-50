@@ -699,7 +699,7 @@ export type Database = {
       get_public_profile: {
         Args: { _username: string }
         Returns: {
-          avatar_url: string
+          avatar_url: string | null
           bio: string
           created_at: string
           display_name: string

@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { PublicPortfolioItem } from "@/lib/portfolio";
-import { validateOwnedStoragePath } from "@/lib/storage-ownership";
 
 function publicClient() {
   const url = process.env["SUPABASE_URL"]!;
@@ -21,10 +21,25 @@ function publicClient() {
   });
 }
 
+const publicPortfolioItemSchema = z
+  .object({
+    id: z.string().uuid(),
+    title: z.string(),
+    description: z.string().nullable(),
+    media_type: z.enum(["image", "video", "audio", "link"]),
+    media_url: z.string().nullable(),
+    thumbnail_url: z.string().nullable(),
+    external_url: z.string().nullable(),
+    is_featured: z.boolean(),
+    position: z.number(),
+    created_at: z.string(),
+    category: z.object({ slug: z.string(), name: z.string() }).nullable(),
+  })
+  .strict();
+
 /**
  * Public portfolio for a creator. Media lives in a private bucket, so paths are
- * exchanged for short-lived signed URLs on the server. The database function
- * only returns public items belonging to public creator profiles.
+ * exchanged for short-lived signed URLs by the secure Edge Function.
  */
 export const getPublicPortfolio = createServerFn({ method: "GET" })
   .inputValidator((data: unknown) => z.object({ username: z.string().min(1).max(40) }).parse(data))
@@ -43,50 +58,49 @@ export const getPublicPortfolio = createServerFn({ method: "GET" })
     })[];
     if (items.length === 0) return [];
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const profileUsername = data.username.trim().toLowerCase();
-    const { data: owner, error: ownerError } = await supabaseAdmin
-      .from("profiles")
-      .select("id")
-      .eq("username", profileUsername)
-      .maybeSingle();
-    if (ownerError) throw new Error(ownerError.message);
-    if (!owner) throw new Error("Could not resolve portfolio owner for media signing.");
-
-    const { data: ownershipRows, error: ownershipError } = await supabaseAdmin
-      .from("portfolio_items")
-      .select("id, user_id")
-      .in(
-        "id",
-        items.map(({ id }) => id),
-      );
-    if (ownershipError) throw new Error(ownershipError.message);
-    const ownedItemIds = new Set(
-      (ownershipRows ?? []).filter(({ user_id }) => user_id === owner.id).map(({ id }) => id),
-    );
-
-    const paths = Array.from(
-      new Set(
-        items
-          .filter(({ id }) => ownedItemIds.has(id))
-          .flatMap((item) => [item.media_path, item.thumbnail_path])
-          .map((path) => validateOwnedStoragePath(path, owner.id))
-          .filter((path): path is string => path !== null),
-      ),
-    );
-    const signed = new Map<string, string>();
-    if (paths.length > 0) {
-      const { data: urls } = await supabaseAdmin.storage
-        .from("portfolio")
-        .createSignedUrls(paths, 60 * 60);
-      for (const entry of urls ?? []) {
-        if (entry.path && entry.signedUrl) signed.set(entry.path, entry.signedUrl);
-      }
+    if (
+      items.every(
+        ({ media_type, media_path, thumbnail_path }) =>
+          media_type === "link" && !media_path && !thumbnail_path,
+      )
+    ) {
+      return items.map(({ media_path: _mediaPath, thumbnail_path: _thumbnailPath, ...item }) => ({
+        ...item,
+        media_url: null,
+        thumbnail_url: null,
+      }));
     }
 
-    return items.map(({ media_path, thumbnail_path, ...item }) => ({
-      ...item,
-      media_url: media_path ? (signed.get(media_path) ?? null) : null,
-      thumbnail_url: thumbnail_path ? (signed.get(thumbnail_path) ?? null) : null,
-    }));
+    const supabaseUrl = process.env["SUPABASE_URL"];
+    const publishableKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
+    if (!supabaseUrl || !publishableKey) {
+      throw new Error("Supabase configuration is unavailable for portfolio media.");
+    }
+
+    const headers = new Headers({
+      apikey: publishableKey,
+      "content-type": "application/json",
+    });
+    const authorization = getRequestHeader("Authorization");
+    if (authorization?.startsWith("Bearer ")) {
+      headers.set("Authorization", authorization);
+    }
+
+    const response = await fetch(
+      `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/portfolio-signing`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ username: data.username }),
+      },
+    );
+    if (!response.ok) {
+      throw new Error(`Portfolio media signing failed (${response.status}).`);
+    }
+
+    const result = z
+      .object({ items: publicPortfolioItemSchema.array() })
+      .strict()
+      .parse(await response.json());
+    return result.items;
   });

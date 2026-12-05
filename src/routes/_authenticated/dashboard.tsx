@@ -24,6 +24,7 @@ import { useAvatarUrl, useProfile, useRoles } from "@/hooks/use-profile";
 import { useMyCreatorProfile } from "@/hooks/use-creator";
 import { useMyOrganization } from "@/hooks/use-organization";
 import { PROFILE_FIELD_LABELS, initialsFrom, profileCompletion } from "@/lib/profile";
+import { hasPublicCreatorProfile } from "@/lib/profile-visibility";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -199,9 +200,11 @@ function DashboardPage() {
                     <p className="font-display text-lg font-semibold">
                       {profile.display_name ?? "Add your display name"}
                     </p>
-                    <p className="truncate text-sm text-muted-foreground">
-                      /profile/{profile.username}
-                    </p>
+                    {hasPublicCreatorProfile(creatorData?.profile) ? (
+                      <p className="truncate text-sm text-muted-foreground">
+                        /profile/{profile.username}
+                      </p>
+                    ) : null}
                     {roles && roles.length > 0 ? (
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {roles.map((role) => (
