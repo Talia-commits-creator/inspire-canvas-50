@@ -25,6 +25,7 @@ export type Database = {
           status: Database["public"]["Enums"]["booking_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           creator_id: string
@@ -62,6 +63,7 @@ export type Database = {
           role: Database["public"]["Enums"]["collaboration_participant_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           collaboration_id: string
           created_at?: string
@@ -96,6 +98,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -146,6 +149,7 @@ export type Database = {
           updated_at: string
           visibility: Database["public"]["Enums"]["community_post_visibility"]
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           body: string
@@ -177,6 +181,7 @@ export type Database = {
           slug: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -203,6 +208,7 @@ export type Database = {
           name: string
           slug: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -225,6 +231,7 @@ export type Database = {
           created_at: string
           creator_profile_id: string
         }
+        ComputedFields: never
         Insert: {
           category_id: string
           created_at?: string
@@ -258,6 +265,7 @@ export type Database = {
           creator_profile_id: string
           skill_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           creator_profile_id: string
@@ -294,7 +302,7 @@ export type Database = {
           experience_level: Database["public"]["Enums"]["creator_experience"]
           headline: string
           id: string
-          links: Json
+          links: NonNullable<Json>
           location: string | null
           primary_category_id: string | null
           updated_at: string
@@ -303,6 +311,7 @@ export type Database = {
           website: string | null
           years_experience: number | null
         }
+        ComputedFields: never
         Insert: {
           about?: string | null
           availability?: Database["public"]["Enums"]["creator_availability"]
@@ -311,7 +320,7 @@ export type Database = {
           experience_level?: Database["public"]["Enums"]["creator_experience"]
           headline: string
           id?: string
-          links?: Json
+          links?: NonNullable<Json>
           location?: string | null
           primary_category_id?: string | null
           updated_at?: string
@@ -328,7 +337,7 @@ export type Database = {
           experience_level?: Database["public"]["Enums"]["creator_experience"]
           headline?: string
           id?: string
-          links?: Json
+          links?: NonNullable<Json>
           location?: string | null
           primary_category_id?: string | null
           updated_at?: string
@@ -352,7 +361,7 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
-          links: Json
+          links: NonNullable<Json>
           location: string | null
           logo_path: string | null
           name: string
@@ -364,11 +373,12 @@ export type Database = {
           visibility: Database["public"]["Enums"]["organization_visibility"]
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
           id?: string
-          links?: Json
+          links?: NonNullable<Json>
           location?: string | null
           logo_path?: string | null
           name: string
@@ -384,7 +394,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
-          links?: Json
+          links?: NonNullable<Json>
           location?: string | null
           logo_path?: string | null
           name?: string
@@ -407,6 +417,7 @@ export type Database = {
           slug: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -443,6 +454,7 @@ export type Database = {
           user_id: string
           visibility: Database["public"]["Enums"]["creator_visibility"]
         }
+        ComputedFields: never
         Insert: {
           category_id?: string | null
           created_at?: string
@@ -506,6 +518,7 @@ export type Database = {
           username: string
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           bio?: string | null
@@ -534,6 +547,7 @@ export type Database = {
         Row: {
           name: string
         }
+        ComputedFields: never
         Insert: {
           name: string
         }
@@ -559,6 +573,7 @@ export type Database = {
           user_id: string
           visibility: Database["public"]["Enums"]["creator_visibility"]
         }
+        ComputedFields: never
         Insert: {
           category_id: string
           created_at?: string
@@ -615,6 +630,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -673,25 +689,6 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      cancel_booking: {
-        Args: { _booking_id: string }
-        Returns: {
-          created_at: string
-          creator_id: string
-          id: string
-          message: string
-          requester_id: string
-          service_id: string
-          status: Database["public"]["Enums"]["booking_status"]
-          updated_at: string
-        }
-        SetofOptions: {
-          from: "*"
-          to: "bookings"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
       generate_username: { Args: { _seed: string }; Returns: string }
       get_public_creator_profile: { Args: { _username: string }; Returns: Json }
       get_public_organization: { Args: { _slug: string }; Returns: Json }
@@ -699,7 +696,7 @@ export type Database = {
       get_public_profile: {
         Args: { _username: string }
         Returns: {
-          avatar_url: string | null
+          avatar_url: string
           bio: string
           created_at: string
           display_name: string
@@ -724,50 +721,10 @@ export type Database = {
       list_community_posts: { Args: { _limit?: number }; Returns: Json }
       list_public_creators: { Args: { _limit?: number }; Returns: Json }
       list_public_organizations: { Args: { _limit?: number }; Returns: Json }
-      save_creator_profile: {
-        Args: {
-          _about: string | null
-          _availability: Database["public"]["Enums"]["creator_availability"]
-          _category_ids: string[]
-          _creator_name: string | null
-          _experience_level: Database["public"]["Enums"]["creator_experience"]
-          _headline: string
-          _links: Json
-          _location: string | null
-          _primary_category_id: string | null
-          _skill_ids: string[]
-          _visibility: Database["public"]["Enums"]["creator_visibility"]
-          _website: string | null
-          _years_experience: number | null
-        }
-        Returns: {
-          about: string | null
-          availability: Database["public"]["Enums"]["creator_availability"]
-          created_at: string
-          creator_name: string | null
-          experience_level: Database["public"]["Enums"]["creator_experience"]
-          headline: string
-          id: string
-          links: Json
-          location: string | null
-          primary_category_id: string | null
-          updated_at: string
-          user_id: string
-          visibility: Database["public"]["Enums"]["creator_visibility"]
-          website: string | null
-          years_experience: number | null
-        }
-        SetofOptions: {
-          from: "*"
-          to: "creator_profiles"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
     }
     Enums: {
       app_role: "creator" | "client" | "organization" | "admin"
-      booking_status: "pending" | "accepted" | "rejected" | "cancelled"
+      booking_status: "pending" | "accepted" | "rejected"
       collaboration_participant_role:
         | "owner"
         | "creator"
@@ -914,7 +871,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["creator", "client", "organization", "admin"],
-      booking_status: ["pending", "accepted", "rejected", "cancelled"],
+      booking_status: ["pending", "accepted", "rejected"],
       collaboration_participant_role: [
         "owner",
         "creator",
