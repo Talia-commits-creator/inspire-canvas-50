@@ -52,6 +52,40 @@ export type MyCreatorProfile = {
   skillIds: string[];
 } | null;
 
+type SavedCreatorProfileRow = Omit<CreatorProfile, "links"> & {
+  links: CreatorLinks | null;
+};
+
+type SaveCreatorProfileArgs = {
+  _creator_name: string | null;
+  _headline: string;
+  _about: string | null;
+  _primary_category_id: string | null;
+  _location: string | null;
+  _availability: CreatorProfile["availability"];
+  _experience_level: CreatorProfile["experience_level"];
+  _years_experience: number | null;
+  _website: string | null;
+  _links: CreatorLinks;
+  _visibility: CreatorProfile["visibility"];
+  _category_ids: string[];
+  _skill_ids: string[];
+};
+
+type CreatorRpcClient = {
+  rpc(
+    name: "save_creator_profile",
+    args: SaveCreatorProfileArgs,
+  ): PromiseLike<{
+    data: SavedCreatorProfileRow | null;
+    error: { message?: string } | null;
+  }>;
+};
+
+function creatorRpc() {
+  return supabase as unknown as CreatorRpcClient;
+}
+
 /** The signed-in user's own creator profile, including its category and skill links. */
 export function useMyCreatorProfile() {
   const { user, loading } = useAuth();
@@ -120,7 +154,7 @@ export function useSaveCreatorProfile() {
       if (!user) throw new Error("session expired");
       const { categoryIds, skillIds, ...values } = input;
 
-      const { data, error } = await supabase.rpc("save_creator_profile", {
+      const { data, error } = await creatorRpc().rpc("save_creator_profile", {
         _creator_name: values.creator_name,
         _headline: values.headline,
         _about: values.about,
@@ -138,7 +172,7 @@ export function useSaveCreatorProfile() {
       if (error) throw error;
       if (!data) throw new Error("Creator profile save returned no profile.");
 
-      const profile = { ...data, links: (data.links ?? {}) as CreatorLinks } as CreatorProfile;
+      const profile: CreatorProfile = { ...data, links: data.links ?? {} };
 
       return { profile, categoryIds, skillIds } satisfies NonNullable<MyCreatorProfile>;
     },
