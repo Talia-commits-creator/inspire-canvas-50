@@ -56,6 +56,62 @@ export type Database = {
           },
         ]
       }
+      collaboration_invitations: {
+        Row: {
+          collaboration_id: string
+          created_at: string
+          id: string
+          invitee_id: string
+          inviter_id: string
+          responded_at: string | null
+          role: Database["public"]["Enums"]["collaboration_participant_role"]
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          collaboration_id: string
+          created_at?: string
+          id?: string
+          invitee_id: string
+          inviter_id: string
+          responded_at?: string | null
+          role: Database["public"]["Enums"]["collaboration_participant_role"]
+          status?: string
+        }
+        Update: {
+          collaboration_id?: string
+          created_at?: string
+          id?: string
+          invitee_id?: string
+          inviter_id?: string
+          responded_at?: string | null
+          role?: Database["public"]["Enums"]["collaboration_participant_role"]
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collaboration_invitations_collaboration_id_fkey"
+            columns: ["collaboration_id"]
+            isOneToOne: false
+            referencedRelation: "collaborations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collaboration_invitations_invitee_id_fkey"
+            columns: ["invitee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collaboration_invitations_inviter_id_fkey"
+            columns: ["inviter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       collaboration_participants: {
         Row: {
           collaboration_id: string
@@ -709,6 +765,7 @@ export type Database = {
         }
       }
       generate_username: { Args: { _seed: string }; Returns: string }
+      get_admin_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       get_public_creator_profile: { Args: { _username: string }; Returns: Json }
       get_public_organization: { Args: { _slug: string }; Returns: Json }
       get_public_portfolio: { Args: { _username: string }; Returns: Json }
@@ -732,6 +789,30 @@ export type Database = {
         }
         Returns: boolean
       }
+      invite_collaboration_participant: {
+        Args: {
+          _collaboration_id: string
+          _invitee_id: string
+          _role: Database["public"]["Enums"]["collaboration_participant_role"]
+        }
+        Returns: {
+          collaboration_id: string
+          created_at: string
+          id: string
+          invitee_id: string
+          inviter_id: string
+          responded_at: string | null
+          role: Database["public"]["Enums"]["collaboration_participant_role"]
+          status: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "collaboration_invitations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_collaboration_participant: {
         Args: { _collaboration_id: string }
         Returns: boolean
@@ -740,6 +821,29 @@ export type Database = {
       list_community_posts: { Args: { _limit?: number }; Returns: Json }
       list_public_creators: { Args: { _limit?: number }; Returns: Json }
       list_public_organizations: { Args: { _limit?: number }; Returns: Json }
+      remove_collaboration_participant: {
+        Args: { _collaboration_id: string; _user_id: string }
+        Returns: undefined
+      }
+      respond_to_collaboration_invitation: {
+        Args: { _invitation_id: string; _response: string }
+        Returns: {
+          collaboration_id: string
+          created_at: string
+          id: string
+          invitee_id: string
+          inviter_id: string
+          responded_at: string | null
+          role: Database["public"]["Enums"]["collaboration_participant_role"]
+          status: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "collaboration_invitations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       save_creator_profile: {
         Args: {
           _about: string

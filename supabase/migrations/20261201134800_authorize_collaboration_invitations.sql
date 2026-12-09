@@ -2,8 +2,6 @@
 -- 20261129145500_enforce_booking_availability_and_org_ownership.sql.
 -- Invitation membership changes are RPC-only; pending invitations grant no access.
 
-BEGIN;
-
 DO $preflight$
 BEGIN
   IF pg_catalog.to_regclass('public.collaborations') IS NULL
@@ -48,8 +46,8 @@ $preflight$;
 CREATE TABLE public.collaboration_invitations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   collaboration_id uuid NOT NULL REFERENCES public.collaborations(id) ON DELETE CASCADE,
-  inviter_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  invitee_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  inviter_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  invitee_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   role public.collaboration_participant_role NOT NULL,
   status text NOT NULL DEFAULT 'pending',
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -70,6 +68,9 @@ CREATE TABLE public.collaboration_invitations (
       OR (status <> 'pending' AND responded_at IS NOT NULL)
     )
 );
+
+GRANT SELECT ON public.collaboration_invitations TO authenticated;
+GRANT ALL ON public.collaboration_invitations TO service_role;
 
 CREATE UNIQUE INDEX collaboration_invitations_one_pending_per_user
   ON public.collaboration_invitations (collaboration_id, invitee_id)
@@ -503,214 +504,3 @@ REVOKE ALL ON FUNCTION public.remove_collaboration_participant(uuid, uuid)
 GRANT EXECUTE ON FUNCTION public.remove_collaboration_participant(uuid, uuid)
   TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.get_public_profile(_username text)
-RETURNS TABLE (
-  username text,
-  display_name text,
-  avatar_url text,
-  bio text,
-  location text,
-  website text,
-  created_at timestamptz
-)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $function$
-  SELECT
-    p.username,
-    p.display_name,
-    NULL::text AS avatar_url,
-    p.bio,
-    p.location,
-    p.website,
-    p.created_at
-  FROM public.profiles AS p
-  WHERE pg_catalog.lower(p.username) = pg_catalog.lower(pg_catalog.btrim(_username))
-    AND EXISTS (
-      SELECT 1
-      FROM public.creator_profiles AS c
-      WHERE c.user_id = p.id
-        AND c.visibility = 'public'::public.creator_visibility
-    )
-  LIMIT 1
-$function$;
-
-CREATE OR REPLACE FUNCTION public.get_public_creator_profile(_username text)
-RETURNS jsonb
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $function$
-  SELECT pg_catalog.jsonb_build_object(
-    'username', p.username,
-    'display_name', p.display_name,
-    'avatar_path', NULL::text,
-    'profile_location', p.location,
-    'profile_website', p.website,
-    'profile_bio', p.bio,
-    'creator', pg_catalog.jsonb_build_object(
-      'creator_name', c.creator_name,
-      'headline', c.headline,
-      'about', c.about,
-      'location', c.location,
-      'availability', c.availability,
-      'experience_level', c.experience_level,
-      'years_experience', c.years_experience,
-      'website', c.website,
-      'links', c.links,
-      'created_at', c.created_at,
-      'primary_category', (
-        SELECT pg_catalog.jsonb_build_object('slug', pc.slug, 'name', pc.name)
-        FROM public.creative_categories AS pc
-        WHERE pc.id = c.primary_category_id
-      ),
-      'categories', COALESCE((
-        SELECT pg_catalog.jsonb_agg(
-          pg_catalog.jsonb_build_object('slug', cc.slug, 'name', cc.name)
-          ORDER BY cc.sort_order
-        )
-        FROM public.creator_profile_categories AS cpc
-        JOIN public.creative_categories AS cc ON cc.id = cpc.category_id
-        WHERE cpc.creator_profile_id = c.id
-      ), '[]'::jsonb),
-      'skills', COALESCE((
-        SELECT pg_catalog.jsonb_agg(
-          pg_catalog.jsonb_build_object('slug', cs.slug, 'name', cs.name)
-          ORDER BY cs.name
-        )
-        FROM public.creator_profile_skills AS cps
-        JOIN public.creative_skills AS cs ON cs.id = cps.skill_id
-        WHERE cps.creator_profile_id = c.id
-      ), '[]'::jsonb)
-    )
-  )
-  FROM public.profiles AS p
-  JOIN public.creator_profiles AS c ON c.user_id = p.id
-  WHERE pg_catalog.lower(p.username) = pg_catalog.lower(pg_catalog.btrim(_username))
-    AND c.visibility = 'public'::public.creator_visibility
-  LIMIT 1
-$function$;
-
-CREATE OR REPLACE FUNCTION public.list_public_creators(_limit integer DEFAULT 24)
-RETURNS jsonb
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $function$
-  SELECT COALESCE(
-    pg_catalog.jsonb_agg(pg_catalog.row_to_json(t)::jsonb ORDER BY t.created_at DESC),
-    '[]'::jsonb
-  )
-  FROM (
-    SELECT
-      p.username,
-      p.display_name,
-      NULL::text AS avatar_path,
-      c.creator_name,
-      c.headline,
-      c.location,
-      c.availability,
-      c.experience_level,
-      c.created_at,
-      (
-        SELECT cc.name
-        FROM public.creative_categories AS cc
-        WHERE cc.id = c.primary_category_id
-      ) AS primary_category
-    FROM public.creator_profiles AS c
-    JOIN public.profiles AS p ON p.id = c.user_id
-    WHERE c.visibility = 'public'::public.creator_visibility
-    ORDER BY c.created_at DESC
-    LIMIT LEAST(GREATEST(COALESCE(_limit, 24), 1), 60)
-  ) AS t
-$function$;
-
-CREATE OR REPLACE FUNCTION public.get_public_organization(_slug text)
-RETURNS jsonb
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $function$
-  SELECT pg_catalog.jsonb_build_object(
-    'id', o.id,
-    'name', o.name,
-    'slug', o.slug,
-    'logo_path', NULL::text,
-    'short_description', o.short_description,
-    'description', o.description,
-    'organization_type', o.organization_type,
-    'location', o.location,
-    'website', o.website,
-    'links', COALESCE(o.links, '{}'::jsonb),
-    'visibility', o.visibility,
-    'created_at', o.created_at,
-    'updated_at', o.updated_at
-  )
-  FROM public.organizations AS o
-  WHERE pg_catalog.lower(o.slug) = pg_catalog.lower(pg_catalog.btrim(_slug))
-    AND o.visibility = 'public'
-  LIMIT 1
-$function$;
-
-CREATE OR REPLACE FUNCTION public.list_public_organizations(_limit integer DEFAULT 24)
-RETURNS jsonb
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $function$
-  SELECT COALESCE(
-    pg_catalog.jsonb_agg(pg_catalog.row_to_json(t)::jsonb ORDER BY t.created_at DESC),
-    '[]'::jsonb
-  )
-  FROM (
-    SELECT
-      o.id,
-      o.slug,
-      o.name,
-      NULL::text AS logo_path,
-      o.short_description,
-      o.organization_type,
-      o.location,
-      o.visibility,
-      o.created_at
-    FROM public.organizations AS o
-    WHERE o.visibility = 'public'
-    ORDER BY o.created_at DESC
-    LIMIT LEAST(GREATEST(COALESCE(_limit, 24), 1), 60)
-  ) AS t
-$function$;
-
-ALTER FUNCTION public.get_public_profile(text) SET search_path TO '';
-ALTER FUNCTION public.get_public_creator_profile(text) SET search_path TO '';
-ALTER FUNCTION public.list_public_creators(integer) SET search_path TO '';
-ALTER FUNCTION public.get_public_organization(text) SET search_path TO '';
-ALTER FUNCTION public.list_public_organizations(integer) SET search_path TO '';
-ALTER FUNCTION public.get_public_portfolio(text) SET search_path TO '';
-ALTER FUNCTION public.get_public_services(text) SET search_path TO '';
-ALTER FUNCTION public.has_role(uuid, public.app_role) SET search_path TO '';
-ALTER FUNCTION public.is_username_available(text) SET search_path TO '';
-ALTER FUNCTION public.handle_new_user() SET search_path TO '';
-
-REVOKE ALL ON FUNCTION public.get_public_profile(text)
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.get_public_profile(text) TO anon, authenticated;
-REVOKE ALL ON FUNCTION public.get_public_creator_profile(text)
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.get_public_creator_profile(text) TO anon, authenticated;
-REVOKE ALL ON FUNCTION public.list_public_creators(integer)
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.list_public_creators(integer) TO anon, authenticated;
-REVOKE ALL ON FUNCTION public.get_public_organization(text)
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.get_public_organization(text) TO anon, authenticated;
-REVOKE ALL ON FUNCTION public.list_public_organizations(integer)
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.list_public_organizations(integer) TO anon, authenticated;
-
-COMMIT;

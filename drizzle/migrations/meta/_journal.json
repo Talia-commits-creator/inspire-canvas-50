@@ -78,6 +78,27 @@
       "when": 1796642140594,
       "tag": "0010_booking_availability_and_org_ownership",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796797714347,
+      "tag": "0011_admin_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796797777856,
+      "tag": "0012_authorize_collaboration_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796797786896,
+      "tag": "0013_restrict_public_profile_to_public_creators",
+      "breakpoints": true
     }
   ]
 }
