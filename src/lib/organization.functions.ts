@@ -34,7 +34,9 @@ export const getPublicOrganization = createServerFn({ method: "GET" })
       owner_id?: string;
     };
     const { logo_path: _ignoredLogoPath, owner_id: _ignoredOwnerId, ...rest } = org;
-    return { ...rest, logo_url: null } as PublicOrganization;
+    const { publicOrganizationLogos } = await import("@/lib/public-media.server");
+    const logos = await publicOrganizationLogos([rest.id]);
+    return { ...rest, logo_url: logos.get(rest.id) ?? null } as PublicOrganization;
   });
 
 export const listPublicOrganizations = createServerFn({ method: "GET" }).handler(
@@ -47,9 +49,11 @@ export const listPublicOrganizations = createServerFn({ method: "GET" }).handler
     })[];
     if (rows.length === 0) return [];
 
+    const { publicOrganizationLogos } = await import("@/lib/public-media.server");
+    const logos = await publicOrganizationLogos(rows.map((organization) => organization.id));
     return rows.map(({ logo_path: _ignoredLogoPath, owner_id: _ignoredOwnerId, ...organization }) => ({
       ...organization,
-      logo_url: null,
+      logo_url: logos.get(organization.id) ?? null,
     }));
   },
 );

@@ -39,10 +39,12 @@ export const getPublicCreatorProfile = createServerFn({ method: "GET" })
     };
     const { avatar_path: _ignoredAvatarPath, creator, ...profile } = result;
     const { id: _ignoredCreatorId, ...publicCreator } = creator;
+    const { publicCreatorAvatars } = await import("@/lib/public-media.server");
+    const avatars = await publicCreatorAvatars([profile.username]);
     return {
       ...profile,
       creator: publicCreator,
-      avatar_url: null,
+      avatar_url: avatars.get(profile.username) ?? null,
     } as PublicCreatorProfile;
   });
 
@@ -55,9 +57,11 @@ export const listPublicCreators = createServerFn({ method: "GET" }).handler(
     const rows = (data ?? []) as unknown as (CreatorListItem & { avatar_path?: string | null })[];
     if (rows.length === 0) return [];
 
+    const { publicCreatorAvatars } = await import("@/lib/public-media.server");
+    const avatars = await publicCreatorAvatars(rows.map((creator) => creator.username));
     return rows.map(({ avatar_path: _avatarPath, ...creator }) => ({
       ...creator,
-      avatar_url: null,
+      avatar_url: avatars.get(creator.username) ?? null,
     }));
   },
 );

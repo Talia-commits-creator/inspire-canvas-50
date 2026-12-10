@@ -38,5 +38,7 @@ export const getPublicProfile = createServerFn({ method: "GET" })
     const profile = (rows as PublicProfile[] | null)?.[0];
     if (!profile) return null;
 
-    return { ...profile, avatar_url: null };
+    const { publicCreatorAvatars } = await import("@/lib/public-media.server");
+    const avatars = await publicCreatorAvatars([profile.username]);
+    return { ...profile, avatar_url: avatars.get(profile.username) ?? null };
   });

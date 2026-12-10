@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Retain monetisation page bodies behind route-level redirects; removing core-workspace subscription consumers keeps future billing code intact without invoking it during ordinary journeys.
+- Public avatar and logo signing lives in a server-only helper invoked after public RPC selection; it rechecks visibility and database ownership before issuing one-hour URLs so private storage stays private.
