@@ -8,11 +8,19 @@ export async function publicCreatorAvatars(usernames: string[]) {
   if (usernames.length === 0) return urls;
   const { data, error } = await supabaseAdmin
     .from("profiles")
-    .select("id, username, avatar_url, creator_profiles!inner(visibility)")
-    .in("username", usernames)
-    .eq("creator_profiles.visibility", "public");
+    .select("id, username, avatar_url")
+    .in("username", usernames);
   if (error) throw new Error("Unable to load public creator photos.");
+  if (!data?.length) return urls;
+  const { data: creators, error: creatorError } = await supabaseAdmin
+    .from("creator_profiles")
+    .select("user_id")
+    .in("user_id", data.map((profile) => profile.id))
+    .eq("visibility", "public");
+  if (creatorError) throw new Error("Unable to verify public creator photos.");
+  const publicOwners = new Set((creators ?? []).map((creator) => creator.user_id));
   await Promise.all((data ?? []).map(async (profile) => {
+    if (!publicOwners.has(profile.id)) return;
     const path = validateOwnedStoragePath(profile.avatar_url, profile.id);
     if (!path) return;
     const { data: signed, error: signingError } = await supabaseAdmin.storage

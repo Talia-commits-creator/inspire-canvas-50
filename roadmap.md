@@ -5,3 +5,8 @@
 - [ ] Verify and repair private media display, storage limits, and admin access.
 - [ ] Exercise core authenticated journeys and security checks.
 - [ ] Verify preview health and report production/deployment limitations.
+
+# Selected security repairs
+- [x] Enforce database ownership and public visibility before signing creator avatars and organization logos.
+- [x] Add and run regression tests for foreign-owner paths and one-hour expiry.
+- [x] Update only the two selected security findings.
