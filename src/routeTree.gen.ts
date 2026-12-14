@@ -29,6 +29,7 @@ import { Route as StyleguideRouteImport } from './routes/styleguide'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as CreatorsIndexRouteImport } from './routes/creators.index'
 import { Route as CreatorsUsernameRouteImport } from './routes/creators.$username'
+import { Route as MediaSplatRouteImport } from './routes/media/$'
 import { Route as OrganizationsSlugRouteImport } from './routes/organizations.$slug'
 import { Route as ProfileUsernameRouteImport } from './routes/profile.$username'
 import { Route as AuthenticatedSettingsBookingsRouteImport } from './routes/_authenticated/settings.bookings'
@@ -141,6 +142,11 @@ const CreatorsUsernameRoute = CreatorsUsernameRouteImport.update({
   path: '/$username',
   getParentRoute: () => CreatorsRoute,
 } as any)
+const MediaSplatRoute = MediaSplatRouteImport.update({
+  id: '/media/$',
+  path: '/media/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrganizationsSlugRoute = OrganizationsSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
@@ -231,6 +237,7 @@ export interface FileRoutesByFullPath {
   '/styleguide': typeof StyleguideRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/creators/$username': typeof CreatorsUsernameRoute
+  '/media/$': typeof MediaSplatRoute
   '/organizations/$slug': typeof OrganizationsSlugRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/creators/': typeof CreatorsIndexRoute
@@ -263,6 +270,7 @@ export interface FileRoutesByTo {
   '/styleguide': typeof StyleguideRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/creators/$username': typeof CreatorsUsernameRoute
+  '/media/$': typeof MediaSplatRoute
   '/organizations/$slug': typeof OrganizationsSlugRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/creators': typeof CreatorsIndexRoute
@@ -298,6 +306,7 @@ export interface FileRoutesById {
   '/styleguide': typeof StyleguideRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/creators/$username': typeof CreatorsUsernameRoute
+  '/media/$': typeof MediaSplatRoute
   '/organizations/$slug': typeof OrganizationsSlugRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/creators/': typeof CreatorsIndexRoute
@@ -333,6 +342,7 @@ export interface FileRouteTypes {
     | '/styleguide'
     | '/dashboard'
     | '/creators/$username'
+    | '/media/$'
     | '/organizations/$slug'
     | '/profile/$username'
     | '/creators/'
@@ -365,6 +375,7 @@ export interface FileRouteTypes {
     | '/styleguide'
     | '/dashboard'
     | '/creators/$username'
+    | '/media/$'
     | '/organizations/$slug'
     | '/profile/$username'
     | '/creators'
@@ -399,6 +410,7 @@ export interface FileRouteTypes {
     | '/styleguide'
     | '/_authenticated/dashboard'
     | '/creators/$username'
+    | '/media/$'
     | '/organizations/$slug'
     | '/profile/$username'
     | '/creators/'
@@ -432,6 +444,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StyleguideRoute: typeof StyleguideRoute
+  MediaSplatRoute: typeof MediaSplatRoute
   ProfileUsernameRoute: typeof ProfileUsernameRoute
 }
 
@@ -576,6 +589,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/creators/$username'
       preLoaderRoute: typeof CreatorsUsernameRouteImport
       parentRoute: typeof CreatorsRoute
+    }
+    '/media/$': {
+      id: '/media/$'
+      path: '/media/$'
+      fullPath: '/media/$'
+      preLoaderRoute: typeof MediaSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/organizations/$slug': {
       id: '/organizations/$slug'
@@ -744,6 +764,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StyleguideRoute: StyleguideRoute,
+  MediaSplatRoute: MediaSplatRoute,
   ProfileUsernameRoute: ProfileUsernameRoute,
 }
 export const routeTree = rootRouteImport

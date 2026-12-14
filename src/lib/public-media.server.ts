@@ -1,8 +1,10 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { validateOwnedStoragePath } from "@/lib/storage-ownership";
+import { creatorAvatarMediaUrl, organizationLogoMediaUrl } from "@/lib/media-urls";
 
 // Call only after a public RPC has selected the requested entities. Recheck
 // visibility here and use database ownership, never a path supplied by callers.
+// The returned app URLs revalidate access again on every media request.
 export async function publicCreatorAvatars(usernames: string[]) {
   const urls = new Map<string, string>();
   if (usernames.length === 0) return urls;
@@ -19,14 +21,11 @@ export async function publicCreatorAvatars(usernames: string[]) {
     .eq("visibility", "public");
   if (creatorError) throw new Error("Unable to verify public creator photos.");
   const publicOwners = new Set((creators ?? []).map((creator) => creator.user_id));
-  await Promise.all((data ?? []).map(async (profile) => {
-    if (!publicOwners.has(profile.id)) return;
+  for (const profile of data) {
+    if (!publicOwners.has(profile.id)) continue;
     const path = validateOwnedStoragePath(profile.avatar_url, profile.id);
-    if (!path) return;
-    const { data: signed, error: signingError } = await supabaseAdmin.storage
-      .from("avatars").createSignedUrl(path, 3600);
-    if (!signingError && signed?.signedUrl) urls.set(profile.username, signed.signedUrl);
-  }));
+    if (path) urls.set(profile.username, creatorAvatarMediaUrl(profile.username));
+  }
   return urls;
 }
 
@@ -39,12 +38,9 @@ export async function publicOrganizationLogos(ids: string[]) {
     .in("id", ids)
     .eq("visibility", "public");
   if (error) throw new Error("Unable to load public organization logos.");
-  await Promise.all((data ?? []).map(async (organization) => {
+  for (const organization of data ?? []) {
     const path = validateOwnedStoragePath(organization.logo_path, organization.owner_id);
-    if (!path) return;
-    const { data: signed, error: signingError } = await supabaseAdmin.storage
-      .from("organization_logos").createSignedUrl(path, 3600);
-    if (!signingError && signed?.signedUrl) urls.set(organization.id, signed.signedUrl);
-  }));
+    if (path) urls.set(organization.id, organizationLogoMediaUrl(organization.id));
+  }
   return urls;
 }

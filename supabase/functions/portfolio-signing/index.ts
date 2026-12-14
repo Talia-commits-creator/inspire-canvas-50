@@ -56,7 +56,8 @@ function createDependencies(
     async createSignedUrls(paths) {
       const { data, error } = await supabaseAdmin.storage
         .from("portfolio")
-        .createSignedUrls(paths, 60 * 60);
+        // Legacy clients only: current app pages use privacy-checked media URLs.
+        .createSignedUrls(paths, 60);
       if (error) throw error;
       return (data ?? []).map(({ path, signedUrl, error: signingError }) => ({
         path,

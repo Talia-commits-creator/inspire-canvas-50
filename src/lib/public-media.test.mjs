@@ -39,41 +39,41 @@ const { publicCreatorAvatars, publicOrganizationLogos } = await import("./public
 
 beforeEach(() => { rows = {}; calls = []; filters = []; });
 
-test("public creator signs only an authoritative owner's avatar for one hour", async () => {
+test("public creator receives an access-checked avatar URL without signing", async () => {
   rows["profiles"] = [{ id: OWNER, username: "creator", avatar_url: `${OWNER}/avatar.png` }];
   rows["creator_profiles"] = [{ user_id: OWNER }];
-  expect((await publicCreatorAvatars(["creator"])).get("creator")).toBe("https://example.com/signed");
-  expect(calls).toEqual([{ bucket: "avatars", path: `${OWNER}/avatar.png`, expiry: 3600 }]);
+  expect((await publicCreatorAvatars(["creator"])).get("creator")).toBe("/media/creator-avatar/creator");
+  expect(calls).toHaveLength(0);
   expect(filters).toContainEqual({ table: "creator_profiles", column: "visibility", value: "public" });
 });
 
-test("foreign-owner avatar paths never reach signing", async () => {
+test("foreign-owner avatar paths produce no public URL", async () => {
   rows["profiles"] = [{ id: OWNER, username: "creator", avatar_url: `${OTHER}/avatar.png` }];
   rows["creator_profiles"] = [{ user_id: OWNER }];
   expect((await publicCreatorAvatars(["creator"])).size).toBe(0);
   expect(calls).toHaveLength(0);
 });
 
-test("private creators never reach signing even with an owned path", async () => {
+test("private creators produce no public avatar URL", async () => {
   rows["profiles"] = [{ id: OWNER, username: "creator", avatar_url: `${OWNER}/avatar.png` }];
   expect((await publicCreatorAvatars(["creator"])).size).toBe(0);
   expect(calls).toHaveLength(0);
 });
 
-test("public organization signs its authoritative owner's logo for one hour", async () => {
+test("public organization receives an access-checked logo URL without signing", async () => {
   rows["organizations"] = [{ id: "organization", owner_id: OWNER, logo_path: `${OWNER}/logo.png` }];
-  expect((await publicOrganizationLogos(["organization"])).get("organization")).toBe("https://example.com/signed");
-  expect(calls).toEqual([{ bucket: "organization_logos", path: `${OWNER}/logo.png`, expiry: 3600 }]);
+  expect((await publicOrganizationLogos(["organization"])).get("organization")).toBe("/media/organization-logo/organization");
+  expect(calls).toHaveLength(0);
   expect(filters).toContainEqual({ table: "organizations", column: "visibility", value: "public" });
 });
 
-test("foreign-owner organization logo paths never reach signing", async () => {
+test("foreign-owner organization logo paths produce no public URL", async () => {
   rows["organizations"] = [{ id: "organization", owner_id: OWNER, logo_path: `${OTHER}/logo.png` }];
   expect((await publicOrganizationLogos(["organization"])).size).toBe(0);
   expect(calls).toHaveLength(0);
 });
 
-test("private organizations excluded by the query produce no signed links", async () => {
+test("private organizations excluded by the query produce no public URL", async () => {
   expect((await publicOrganizationLogos(["organization"])).size).toBe(0);
   expect(filters).toContainEqual({ table: "organizations", column: "visibility", value: "public" });
   expect(calls).toHaveLength(0);
