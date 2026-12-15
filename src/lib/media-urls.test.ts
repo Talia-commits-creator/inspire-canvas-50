@@ -12,9 +12,9 @@ const ITEM = "e3fd5b6b-9ff6-4bfc-ae13-8c37a806df10";
 
 describe("public media URLs", () => {
   test("build stable app URLs without storage paths or signed tokens", () => {
-    assert.equal(creatorAvatarMediaUrl("creator"), "/media/creator-avatar/creator");
-    assert.equal(organizationLogoMediaUrl(OWNER), `/media/organization-logo/${OWNER}`);
-    assert.equal(portfolioMediaUrl(ITEM, "thumbnail"), `/media/portfolio/${ITEM}/thumbnail`);
+    assert.equal(creatorAvatarMediaUrl("creator"), "/api/media/creator-avatar/creator");
+    assert.equal(organizationLogoMediaUrl(OWNER), `/api/media/organization-logo/${OWNER}`);
+    assert.equal(portfolioMediaUrl(ITEM, "thumbnail"), `/api/media/portfolio/${ITEM}/thumbnail`);
   });
 
   test("parse only supported public media targets", () => {

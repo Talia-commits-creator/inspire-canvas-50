@@ -76,8 +76,9 @@ export function PortfolioManagerCard({
             variant={item.is_featured ? "secondary" : "outline"}
             size="sm"
             onClick={onToggleFeatured}
-            disabled={busy}
+            disabled={busy || !item.is_featured}
             aria-pressed={item.is_featured}
+            title={!item.is_featured ? "Featuring work is not included in the current account allowance." : undefined}
           >
             <Star className={cn("size-4", item.is_featured && "fill-current")} aria-hidden />
             {item.is_featured ? "Featured" : "Feature"}

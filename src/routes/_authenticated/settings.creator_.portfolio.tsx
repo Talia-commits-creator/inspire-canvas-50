@@ -201,7 +201,7 @@ function PortfolioSettingsPage() {
   async function handleToggleFeatured(item: PortfolioItem) {
     if (!item.is_featured && featuredCount >= PORTFOLIO_LIMITS.featured.max) {
       toast.error(
-        `You can feature up to ${PORTFOLIO_LIMITS.featured.max} pieces. Unfeature one first.`,
+        "Featuring work is not included in the current account allowance.",
       );
       return;
     }
@@ -304,8 +304,7 @@ function PortfolioSettingsPage() {
           <>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">
-                {items.length} of {PORTFOLIO_LIMITS.items.max} pieces · {featuredCount}{" "}
-                of {PORTFOLIO_LIMITS.featured.max} featured
+                {items.length} of {PORTFOLIO_LIMITS.items.max} pieces
               </p>
             </div>
             {atItemLimit ? (
@@ -347,7 +346,7 @@ function PortfolioSettingsPage() {
           <DialogHeader>
             <DialogTitle>{editing ? "Edit work" : "Add work"}</DialogTitle>
             <DialogDescription>
-              Media is stored privately and shown through short-lived links.
+              Media is stored privately. Public visitors receive access-checked links.
             </DialogDescription>
           </DialogHeader>
           <PortfolioItemForm

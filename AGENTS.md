@@ -10,4 +10,5 @@
 <!-- LOVABLE:END -->
 
 - Retain monetisation page bodies behind route-level redirects; removing core-workspace subscription consumers keeps future billing code intact without invoking it during ordinary journeys.
-- Public avatar and logo signing lives in a server-only helper invoked after public RPC selection; it rechecks visibility and database ownership before issuing one-hour URLs so private storage stays private.
+- Public media URLs point to an access-controlled server route; every request rechecks database ownership and public visibility, streams without caching, and never exposes its internal storage signing URL.
+- Free-tier capacity and booking approval rules are enforced by database triggers as well as RLS so direct writes and concurrent requests cannot bypass them.

@@ -7,15 +7,15 @@ export type PublicMediaTarget =
   | { kind: "portfolio"; itemId: string; asset: "media" | "thumbnail" };
 
 export function creatorAvatarMediaUrl(username: string) {
-  return `/media/creator-avatar/${encodeURIComponent(username)}`;
+  return `/api/media/creator-avatar/${encodeURIComponent(username)}`;
 }
 
 export function organizationLogoMediaUrl(organizationId: string) {
-  return `/media/organization-logo/${encodeURIComponent(organizationId)}`;
+  return `/api/media/organization-logo/${encodeURIComponent(organizationId)}`;
 }
 
 export function portfolioMediaUrl(itemId: string, asset: "media" | "thumbnail") {
-  return `/media/portfolio/${encodeURIComponent(itemId)}/${asset}`;
+  return `/api/media/portfolio/${encodeURIComponent(itemId)}/${asset}`;
 }
 
 export function parsePublicMediaPath(path: string): PublicMediaTarget | null {

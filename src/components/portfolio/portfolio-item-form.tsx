@@ -302,7 +302,7 @@ export function PortfolioItemForm({
         <div className="space-y-1">
           <Label htmlFor="portfolio-featured">Feature this work</Label>
           <p className="text-xs text-muted-foreground">
-            Featured work leads your public profile. Up to {PORTFOLIO_LIMITS.featured.max} pieces.
+            Featuring work is not included in the current account allowance.
           </p>
         </div>
         <Switch

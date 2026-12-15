@@ -15,7 +15,7 @@ export const SERVICE_LIMITS = {
   title: { min: 3, max: 100 },
   description: { min: 1, max: 1200 },
   turnaroundDays: { min: 1, max: 365 },
-  items: { max: 50 },
+  items: { max: 3 },
 } as const;
 
 export const PRICING_TYPE_OPTIONS: {
@@ -202,6 +202,8 @@ export function formatTurnaround(days: number | null | undefined): string | null
 
 export function serviceErrorMessage(message: string | undefined): string {
   const raw = (message ?? "").toLowerCase();
+  if (raw.includes("service_free_limit_reached"))
+    return "You can keep up to 3 services. Remove one before adding another.";
   if (raw.includes("services_title_len"))
     return `The title must be between ${SERVICE_LIMITS.title.min} and ${SERVICE_LIMITS.title.max} characters.`;
   if (raw.includes("services_description_len"))

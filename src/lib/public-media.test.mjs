@@ -42,7 +42,7 @@ beforeEach(() => { rows = {}; calls = []; filters = []; });
 test("public creator receives an access-checked avatar URL without signing", async () => {
   rows["profiles"] = [{ id: OWNER, username: "creator", avatar_url: `${OWNER}/avatar.png` }];
   rows["creator_profiles"] = [{ user_id: OWNER }];
-  expect((await publicCreatorAvatars(["creator"])).get("creator")).toBe("/media/creator-avatar/creator");
+  expect((await publicCreatorAvatars(["creator"])).get("creator")).toBe("/api/media/creator-avatar/creator");
   expect(calls).toHaveLength(0);
   expect(filters).toContainEqual({ table: "creator_profiles", column: "visibility", value: "public" });
 });
@@ -62,7 +62,7 @@ test("private creators produce no public avatar URL", async () => {
 
 test("public organization receives an access-checked logo URL without signing", async () => {
   rows["organizations"] = [{ id: "organization", owner_id: OWNER, logo_path: `${OWNER}/logo.png` }];
-  expect((await publicOrganizationLogos(["organization"])).get("organization")).toBe("/media/organization-logo/organization");
+  expect((await publicOrganizationLogos(["organization"])).get("organization")).toBe("/api/media/organization-logo/organization");
   expect(calls).toHaveLength(0);
   expect(filters).toContainEqual({ table: "organizations", column: "visibility", value: "public" });
 });

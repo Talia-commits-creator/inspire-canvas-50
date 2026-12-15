@@ -13,8 +13,8 @@ export const PORTFOLIO_LIMITS = {
   title: { min: 2, max: 120 },
   description: { max: 1200 },
   externalUrl: { max: 500 },
-  featured: { max: 6 },
-  items: { max: 60 },
+  featured: { max: 0 },
+  items: { max: 6 },
 } as const;
 
 export const MEDIA_TYPE_OPTIONS: {
@@ -198,6 +198,10 @@ export function hostnameOf(url: string): string {
 
 export function portfolioErrorMessage(message: string | undefined): string {
   const raw = (message ?? "").toLowerCase();
+  if (raw.includes("portfolio_free_limit_reached"))
+    return "You can keep up to 6 portfolio pieces. Remove one before adding another.";
+  if (raw.includes("featured_portfolio_entitlement_required"))
+    return "Featuring work is not included in the current account allowance.";
   if (raw.includes("featured_limit_reached"))
     return `You can feature up to ${PORTFOLIO_LIMITS.featured.max} pieces of work at a time. Unfeature one first.`;
   if (raw.includes("portfolio_items_title_len")) return "That title length is out of range.";

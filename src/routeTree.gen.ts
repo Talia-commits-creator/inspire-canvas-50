@@ -29,7 +29,6 @@ import { Route as StyleguideRouteImport } from './routes/styleguide'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as CreatorsIndexRouteImport } from './routes/creators.index'
 import { Route as CreatorsUsernameRouteImport } from './routes/creators.$username'
-import { Route as MediaSplatRouteImport } from './routes/media/$'
 import { Route as OrganizationsSlugRouteImport } from './routes/organizations.$slug'
 import { Route as ProfileUsernameRouteImport } from './routes/profile.$username'
 import { Route as AuthenticatedSettingsBookingsRouteImport } from './routes/_authenticated/settings.bookings'
@@ -39,6 +38,7 @@ import { Route as AuthenticatedSettingsCreatorRouteImport } from './routes/_auth
 import { Route as AuthenticatedSettingsOrganizationRouteImport } from './routes/_authenticated/settings.organization'
 import { Route as AuthenticatedSettingsPlansRouteImport } from './routes/_authenticated/settings.plans'
 import { Route as AuthenticatedSettingsProfileRouteImport } from './routes/_authenticated/settings.profile'
+import { Route as ApiMediaSplatRouteImport } from './routes/api/media/$'
 import { Route as AuthenticatedSettingsCreatorBookingsRouteImport } from './routes/_authenticated/settings.creator_.bookings'
 import { Route as AuthenticatedSettingsCreatorPortfolioRouteImport } from './routes/_authenticated/settings.creator_.portfolio'
 import { Route as AuthenticatedSettingsCreatorServicesRouteImport } from './routes/_authenticated/settings.creator_.services'
@@ -142,11 +142,6 @@ const CreatorsUsernameRoute = CreatorsUsernameRouteImport.update({
   path: '/$username',
   getParentRoute: () => CreatorsRoute,
 } as any)
-const MediaSplatRoute = MediaSplatRouteImport.update({
-  id: '/media/$',
-  path: '/media/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const OrganizationsSlugRoute = OrganizationsSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
@@ -199,6 +194,11 @@ const AuthenticatedSettingsProfileRoute =
     path: '/settings/profile',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiMediaSplatRoute = ApiMediaSplatRouteImport.update({
+  id: '/api/media/$',
+  path: '/api/media/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedSettingsCreatorBookingsRoute =
   AuthenticatedSettingsCreatorBookingsRouteImport.update({
     id: '/settings/creator_/bookings',
@@ -237,7 +237,6 @@ export interface FileRoutesByFullPath {
   '/styleguide': typeof StyleguideRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/creators/$username': typeof CreatorsUsernameRoute
-  '/media/$': typeof MediaSplatRoute
   '/organizations/$slug': typeof OrganizationsSlugRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/creators/': typeof CreatorsIndexRoute
@@ -248,6 +247,7 @@ export interface FileRoutesByFullPath {
   '/settings/organization': typeof AuthenticatedSettingsOrganizationRoute
   '/settings/plans': typeof AuthenticatedSettingsPlansRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
+  '/api/media/$': typeof ApiMediaSplatRoute
   '/settings/creator/bookings': typeof AuthenticatedSettingsCreatorBookingsRoute
   '/settings/creator/portfolio': typeof AuthenticatedSettingsCreatorPortfolioRoute
   '/settings/creator/services': typeof AuthenticatedSettingsCreatorServicesRoute
@@ -270,7 +270,6 @@ export interface FileRoutesByTo {
   '/styleguide': typeof StyleguideRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/creators/$username': typeof CreatorsUsernameRoute
-  '/media/$': typeof MediaSplatRoute
   '/organizations/$slug': typeof OrganizationsSlugRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/creators': typeof CreatorsIndexRoute
@@ -281,6 +280,7 @@ export interface FileRoutesByTo {
   '/settings/organization': typeof AuthenticatedSettingsOrganizationRoute
   '/settings/plans': typeof AuthenticatedSettingsPlansRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
+  '/api/media/$': typeof ApiMediaSplatRoute
   '/settings/creator/bookings': typeof AuthenticatedSettingsCreatorBookingsRoute
   '/settings/creator/portfolio': typeof AuthenticatedSettingsCreatorPortfolioRoute
   '/settings/creator/services': typeof AuthenticatedSettingsCreatorServicesRoute
@@ -306,7 +306,6 @@ export interface FileRoutesById {
   '/styleguide': typeof StyleguideRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/creators/$username': typeof CreatorsUsernameRoute
-  '/media/$': typeof MediaSplatRoute
   '/organizations/$slug': typeof OrganizationsSlugRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/creators/': typeof CreatorsIndexRoute
@@ -317,6 +316,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/organization': typeof AuthenticatedSettingsOrganizationRoute
   '/_authenticated/settings/plans': typeof AuthenticatedSettingsPlansRoute
   '/_authenticated/settings/profile': typeof AuthenticatedSettingsProfileRoute
+  '/api/media/$': typeof ApiMediaSplatRoute
   '/_authenticated/settings/creator_/bookings': typeof AuthenticatedSettingsCreatorBookingsRoute
   '/_authenticated/settings/creator_/portfolio': typeof AuthenticatedSettingsCreatorPortfolioRoute
   '/_authenticated/settings/creator_/services': typeof AuthenticatedSettingsCreatorServicesRoute
@@ -342,7 +342,6 @@ export interface FileRouteTypes {
     | '/styleguide'
     | '/dashboard'
     | '/creators/$username'
-    | '/media/$'
     | '/organizations/$slug'
     | '/profile/$username'
     | '/creators/'
@@ -353,6 +352,7 @@ export interface FileRouteTypes {
     | '/settings/organization'
     | '/settings/plans'
     | '/settings/profile'
+    | '/api/media/$'
     | '/settings/creator/bookings'
     | '/settings/creator/portfolio'
     | '/settings/creator/services'
@@ -375,7 +375,6 @@ export interface FileRouteTypes {
     | '/styleguide'
     | '/dashboard'
     | '/creators/$username'
-    | '/media/$'
     | '/organizations/$slug'
     | '/profile/$username'
     | '/creators'
@@ -386,6 +385,7 @@ export interface FileRouteTypes {
     | '/settings/organization'
     | '/settings/plans'
     | '/settings/profile'
+    | '/api/media/$'
     | '/settings/creator/bookings'
     | '/settings/creator/portfolio'
     | '/settings/creator/services'
@@ -410,7 +410,6 @@ export interface FileRouteTypes {
     | '/styleguide'
     | '/_authenticated/dashboard'
     | '/creators/$username'
-    | '/media/$'
     | '/organizations/$slug'
     | '/profile/$username'
     | '/creators/'
@@ -421,6 +420,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/organization'
     | '/_authenticated/settings/plans'
     | '/_authenticated/settings/profile'
+    | '/api/media/$'
     | '/_authenticated/settings/creator_/bookings'
     | '/_authenticated/settings/creator_/portfolio'
     | '/_authenticated/settings/creator_/services'
@@ -444,8 +444,8 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StyleguideRoute: typeof StyleguideRoute
-  MediaSplatRoute: typeof MediaSplatRoute
   ProfileUsernameRoute: typeof ProfileUsernameRoute
+  ApiMediaSplatRoute: typeof ApiMediaSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -590,13 +590,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CreatorsUsernameRouteImport
       parentRoute: typeof CreatorsRoute
     }
-    '/media/$': {
-      id: '/media/$'
-      path: '/media/$'
-      fullPath: '/media/$'
-      preLoaderRoute: typeof MediaSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/organizations/$slug': {
       id: '/organizations/$slug'
       path: '/$slug'
@@ -659,6 +652,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/profile'
       preLoaderRoute: typeof AuthenticatedSettingsProfileRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/media/$': {
+      id: '/api/media/$'
+      path: '/api/media/$'
+      fullPath: '/api/media/$'
+      preLoaderRoute: typeof ApiMediaSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/settings/creator_/bookings': {
       id: '/_authenticated/settings/creator_/bookings'
@@ -764,8 +764,8 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StyleguideRoute: StyleguideRoute,
-  MediaSplatRoute: MediaSplatRoute,
   ProfileUsernameRoute: ProfileUsernameRoute,
+  ApiMediaSplatRoute: ApiMediaSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

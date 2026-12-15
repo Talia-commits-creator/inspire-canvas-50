@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { parsePublicMediaPath } from "@/lib/media-urls";
 
-export const Route = createFileRoute("/media/$")({
+export const Route = createFileRoute("/api/media/$")({
   server: {
     handlers: {
       GET: async ({ params, request }) => {
-        const target = parsePublicMediaPath(params._splat);
+        const target = parsePublicMediaPath(params._splat ?? "");
         if (!target) {
           return new Response(null, {
             status: 404,
